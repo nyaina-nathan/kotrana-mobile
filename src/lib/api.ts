@@ -8,6 +8,38 @@ export type User = {
   createdAt: string;
 };
 
+export type Weekday =
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday"
+  | "sunday";
+
+export type SplitDays = Record<Weekday, string>;
+
+export type Split = {
+  id: string;
+  days: SplitDays;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SplitListResponse = {
+  data: Split[];
+};
+
+export type ActivityDay = {
+  date: string;
+  count: number;
+};
+
+export type ActivityResponse = {
+  data: ActivityDay[];
+};
+
 export type LoginInput = {
   email: string;
   password: string;
@@ -206,4 +238,18 @@ export function getCurrentUser(): Promise<User> {
 
 export function logoutRequest(): Promise<void> {
   return apiRequest<void>("/auth/logout", { method: "POST" });
+}
+
+export async function getSplits(): Promise<Split[]> {
+  const response = await apiRequest<SplitListResponse>("/splits");
+  return response.data;
+}
+
+export async function getActivity(
+  from: string,
+  to: string,
+): Promise<ActivityDay[]> {
+  const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+  const response = await apiRequest<ActivityResponse>(`/activity?${query}`);
+  return response.data;
 }

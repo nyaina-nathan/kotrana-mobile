@@ -9,6 +9,7 @@ export type Palette = {
   name: ThemeName;
   isDark: boolean;
   bg: string;
+  surface: string;
   ink: string;
   inkMuted: string;
   inkSubtle: string;
@@ -36,6 +37,7 @@ function makePalette(name: ThemeName): Palette {
     name,
     isDark,
     bg,
+    surface: withAlpha(ink, isDark ? 0.07 : 0.045),
     ink,
     inkMuted: withAlpha(ink, 0.68),
     inkSubtle: withAlpha(ink, 0.55),
