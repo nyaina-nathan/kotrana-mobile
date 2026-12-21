@@ -31,6 +31,28 @@ export type SplitListResponse = {
   data: Split[];
 };
 
+export type TrackingType = "reps" | "duration";
+
+export type Exercise = {
+  id: string;
+  name: string;
+  trackingType: TrackingType;
+  isCustom: boolean;
+};
+
+export type ExerciseListResponse = {
+  data: Exercise[];
+};
+
+export type CreateExerciseInput = {
+  name: string;
+  trackingType: TrackingType;
+};
+
+export type UpdateExerciseInput = {
+  name: string;
+};
+
 export type ActivityDay = {
   date: string;
   count: number;
@@ -252,4 +274,29 @@ export async function getActivity(
   const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
   const response = await apiRequest<ActivityResponse>(`/activity?${query}`);
   return response.data;
+}
+
+export async function getExercises(): Promise<Exercise[]> {
+  const response = await apiRequest<ExerciseListResponse>("/exercises");
+  return response.data;
+}
+
+export function createExercise(input: CreateExerciseInput): Promise<Exercise> {
+  return apiRequest<Exercise>("/exercises", { method: "POST", body: input });
+}
+
+export function updateExercise(
+  id: string,
+  input: UpdateExerciseInput,
+): Promise<Exercise> {
+  return apiRequest<Exercise>(`/exercises/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export function deleteExercise(id: string): Promise<void> {
+  return apiRequest<void>(`/exercises/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }

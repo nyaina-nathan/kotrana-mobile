@@ -18,6 +18,9 @@ export type Palette = {
   ruleSoft: string;
   danger: string;
   focus: string;
+  card: string;
+  cardBorder: string;
+  shadow: string;
 };
 
 function withAlpha(hex: string, alpha: number): string {
@@ -46,6 +49,12 @@ function makePalette(name: ThemeName): Palette {
     ruleSoft: withAlpha(ink, 0.18),
     danger: isDark ? "#FFB4AB" : "#B42318",
     focus: ink,
+    card: isDark ? "#1E1B1C" : "#FFFFFF",
+    cardBorder: withAlpha(
+      isDark ? paletteSource.white : paletteSource.black,
+      isDark ? 0.09 : 0.07,
+    ),
+    shadow: isDark ? "#000000" : paletteSource.black,
   };
 }
 
@@ -76,4 +85,7 @@ export const space = {
 export const radius = {
   none: 0,
   sm: 2,
+  md: 14,
+  lg: 22,
+  pill: 999,
 } as const;
