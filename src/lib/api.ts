@@ -31,6 +31,16 @@ export type SplitListResponse = {
   data: Split[];
 };
 
+export type CreateSplitInput = {
+  days: SplitDays;
+  isActive?: boolean;
+};
+
+export type UpdateSplitInput = {
+  days?: SplitDays;
+  isActive?: boolean;
+};
+
 export type TrackingType = "reps" | "duration";
 
 export type Exercise = {
@@ -265,6 +275,26 @@ export function logoutRequest(): Promise<void> {
 export async function getSplits(): Promise<Split[]> {
   const response = await apiRequest<SplitListResponse>("/splits");
   return response.data;
+}
+
+export function createSplit(input: CreateSplitInput): Promise<Split> {
+  return apiRequest<Split>("/splits", { method: "POST", body: input });
+}
+
+export function updateSplit(
+  id: string,
+  input: UpdateSplitInput,
+): Promise<Split> {
+  return apiRequest<Split>(`/splits/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export function deleteSplit(id: string): Promise<void> {
+  return apiRequest<void>(`/splits/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }
 
 export async function getActivity(

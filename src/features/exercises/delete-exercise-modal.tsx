@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { Notice } from "@/components/notice";
-import { DialogButton, ExerciseDialog } from "@/features/exercises/exercise-dialog";
+import { DialogButton, AppDialog } from "@/components/app-dialog";
 import { getExerciseDeleteFailure } from "@/features/exercises/validation";
 import type { Exercise } from "@/lib/api";
 import { useTheme } from "@/theme/theme-provider";
@@ -55,7 +55,7 @@ export function DeleteExerciseModal({
   };
 
   return (
-    <ExerciseDialog
+    <AppDialog
       visible={visible && exercise !== null}
       eyebrow="Exercise library"
       title="Delete exercise?"
@@ -90,7 +90,7 @@ export function DeleteExerciseModal({
           onPress={() => void handleConfirm()}
         />
       </View>
-    </ExerciseDialog>
+    </AppDialog>
   );
 }
 

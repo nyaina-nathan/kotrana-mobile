@@ -10,7 +10,7 @@ import {
 
 import { Notice } from "@/components/notice";
 import { TextField } from "@/components/text-field";
-import { DialogButton, ExerciseDialog } from "@/features/exercises/exercise-dialog";
+import { DialogButton, AppDialog } from "@/components/app-dialog";
 import {
   EXERCISE_NAME_MAX_LENGTH,
   getExerciseSaveFailure,
@@ -116,7 +116,7 @@ export function ExerciseFormModal({
   };
 
   return (
-    <ExerciseDialog
+    <AppDialog
       visible={visible}
       eyebrow="Exercise library"
       title={editing ? "Edit exercise" : "New exercise"}
@@ -215,7 +215,7 @@ export function ExerciseFormModal({
           onPress={() => void handleSubmit()}
         />
       </View>
-    </ExerciseDialog>
+    </AppDialog>
   );
 }
 

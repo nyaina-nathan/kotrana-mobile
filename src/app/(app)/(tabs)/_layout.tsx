@@ -68,9 +68,9 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="split"
+        name="splits"
         options={{
-          title: "Split",
+          title: "Splits",
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="calendar" color={color} focused={focused} />
           ),

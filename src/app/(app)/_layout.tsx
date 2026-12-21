@@ -14,6 +14,10 @@ export default function AppLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen
+        name="splits/[splitId]"
+        options={{ animation: "slide_from_right" }}
+      />
     </Stack>
   );
 }

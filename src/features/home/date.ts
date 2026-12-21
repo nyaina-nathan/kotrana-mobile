@@ -1,5 +1,11 @@
 import type { ActivityDay, Weekday } from "@/lib/api";
 
+export {
+  formatSplitLabel,
+  formatWeekdayLabel,
+  isRestLabel,
+} from "@/features/splits/days";
+
 const MONTH_LABELS = [
   "JAN",
   "FEB",
@@ -169,28 +175,4 @@ export function formatLongDate(date: Date): string {
   } catch {
     return date.toDateString().toUpperCase();
   }
-}
-
-export function formatWeekdayLabel(weekday: Weekday): string {
-  return weekday.charAt(0).toUpperCase() + weekday.slice(1);
-}
-
-export function isRestLabel(raw: string): boolean {
-  const normalized = raw.trim().toLowerCase();
-  return (
-    normalized === "rest" ||
-    normalized === "rest day" ||
-    normalized === "recovery"
-  );
-}
-
-export function formatSplitLabel(raw: string): string {
-  const text = raw.trim();
-  if (!text) {
-    return "Rest day";
-  }
-  if (isRestLabel(text)) {
-    return "Rest day";
-  }
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

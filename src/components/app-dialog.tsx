@@ -15,7 +15,7 @@ import {
 import { useTheme } from "@/theme/theme-provider";
 import { fonts, radius, space } from "@/theme/tokens";
 
-type ExerciseDialogProps = {
+type AppDialogProps = {
   visible: boolean;
   eyebrow: string;
   title: string;
@@ -28,7 +28,7 @@ type ExerciseDialogProps = {
 const keyboardBehavior =
   Platform.OS === "ios" ? "padding" : Platform.OS === "android" ? "height" : undefined;
 
-export function ExerciseDialog({
+export function AppDialog({
   visible,
   eyebrow,
   title,
@@ -36,7 +36,7 @@ export function ExerciseDialog({
   onShow,
   onRequestClose,
   children,
-}: ExerciseDialogProps) {
+}: AppDialogProps) {
   const { palette } = useTheme();
   const overlayColor = palette.isDark
     ? "rgba(0, 0, 0, 0.64)"
