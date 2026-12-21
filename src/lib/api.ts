@@ -1,0 +1,209 @@
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+
+export type User = {
+  id: string;
+  email: string;
+  displayName: string;
+  createdAt: string;
+};
+
+export type LoginInput = {
+  email: string;
+  password: string;
+};
+
+export type RegisterInput = LoginInput & {
+  displayName: string;
+};
+
+type ErrorPayload = {
+  statusCode?: unknown;
+  error?: unknown;
+  message?: unknown;
+};
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly messages: string[];
+
+  constructor(status: number, messages: string[]) {
+    super(messages.join(" "));
+    this.name = "ApiError";
+    this.status = status;
+    this.messages = messages;
+  }
+}
+
+export class NetworkError extends Error {
+  constructor() {
+    super("Network request failed");
+    this.name = "NetworkError";
+  }
+}
+
+const REQUEST_TIMEOUT_MS = 15_000;
+const API_PORT = 3000;
+
+function stripTrailingSlashes(value: string): string {
+  return value.replace(/\/+$/, "");
+}
+
+function resolveApiBase(): string {
+  const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (configured) {
+    return stripTrailingSlashes(configured);
+  }
+
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    return `${window.location.protocol}//${window.location.hostname}:${API_PORT}/api`;
+  }
+
+  const hostUri = Constants.expoConfig?.hostUri;
+  let host = hostUri?.split(":")[0] || "localhost";
+
+  if (
+    Platform.OS === "android" &&
+    (host === "localhost" || host === "127.0.0.1")
+  ) {
+    host = "10.0.2.2";
+  }
+
+  return `http://${host}:${API_PORT}/api`;
+}
+
+export const API_BASE_URL = resolveApiBase();
+
+type RawRequestOptions = {
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
+  body?: unknown;
+};
+
+function extractMessages(payload: unknown, fallback: string): string[] {
+  if (payload && typeof payload === "object") {
+    const { message } = payload as ErrorPayload;
+    if (Array.isArray(message)) {
+      const messages = message.filter(
+        (item): item is string => typeof item === "string" && item.length > 0,
+      );
+      if (messages.length > 0) {
+        return messages;
+      }
+    }
+    if (typeof message === "string" && message.trim().length > 0) {
+      return [message];
+    }
+  }
+  return [fallback];
+}
+
+async function rawRequest<T>(
+  path: string,
+  options: RawRequestOptions = {},
+): Promise<T> {
+  const { method = "GET", body } = options;
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: "include",
+      signal: controller.signal,
+      ...(Platform.OS === "web" ? { cache: "no-store" as const } : null),
+    });
+  } catch {
+    throw new NetworkError();
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const text = await response.text();
+  let payload: unknown = null;
+  if (text.length > 0) {
+    try {
+      payload = JSON.parse(text) as unknown;
+    } catch {
+      payload = null;
+    }
+  }
+
+  if (!response.ok) {
+    const fallback = response.statusText || "Request failed";
+    throw new ApiError(response.status, extractMessages(payload, fallback));
+  }
+
+  return payload as T;
+}
+
+type RequestOptions = RawRequestOptions & {
+  /** Retry once after refreshing the session when the access cookie is expired. */
+  auth?: boolean;
+};
+
+let refreshPromise: Promise<void> | null = null;
+
+function refreshSession(): Promise<void> {
+  if (!refreshPromise) {
+    refreshPromise = rawRequest<void>("/auth/refresh", { method: "POST" }).finally(
+      () => {
+        refreshPromise = null;
+      },
+    );
+  }
+  return refreshPromise;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const { auth = true, ...requestOptions } = options;
+
+  try {
+    return await rawRequest<T>(path, requestOptions);
+  } catch (error) {
+    if (!auth || !(error instanceof ApiError) || error.status !== 401) {
+      throw error;
+    }
+
+    try {
+      await refreshSession();
+    } catch (refreshError) {
+      if (refreshError instanceof ApiError && refreshError.status === 401) {
+        throw error;
+      }
+      throw refreshError;
+    }
+
+    return rawRequest<T>(path, requestOptions);
+  }
+}
+
+export function loginRequest(input: LoginInput): Promise<User> {
+  return rawRequest<User>("/auth/login", { method: "POST", body: input });
+}
+
+export function registerRequest(input: RegisterInput): Promise<User> {
+  return rawRequest<User>("/auth/register", { method: "POST", body: input });
+}
+
+export function getCurrentUser(): Promise<User> {
+  return apiRequest<User>("/auth/me");
+}
+
+export function logoutRequest(): Promise<void> {
+  return apiRequest<void>("/auth/logout", { method: "POST" });
+}
