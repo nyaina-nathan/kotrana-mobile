@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   RefreshControl,
   ScrollView,
@@ -19,6 +20,8 @@ import {
   SplitCard,
 } from "@/features/home/overview-cards";
 import { useHomeData } from "@/features/home/use-home-data";
+import { LogWorkoutButton } from "@/features/workouts/log-workout-button";
+import { LogWorkoutModal } from "@/features/workouts/log-workout-modal";
 import { useTheme } from "@/theme/theme-provider";
 import { fonts, space } from "@/theme/tokens";
 
@@ -26,6 +29,7 @@ export default function HomeScreen() {
   const { palette } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const [logWorkoutVisible, setLogWorkoutVisible] = useState(false);
   const {
     splits,
     activity,
@@ -35,6 +39,10 @@ export default function HomeScreen() {
     retrySplits,
     retryActivity,
   } = useHomeData();
+
+  const handleWorkoutLogged = () => {
+    void refresh();
+  };
 
   const now = new Date();
   const weekday = getLocalWeekday(now);
@@ -110,12 +118,17 @@ export default function HomeScreen() {
                 />
                 <BodyWeightCard />
               </View>
-              <ActivityCard
-                resource={activity}
-                range={range}
-                onRetry={retryActivity}
-                containerStyle={styles.wideActivity}
-              />
+              <View style={styles.wideActivity}>
+                <LogWorkoutButton
+                  onPress={() => setLogWorkoutVisible(true)}
+                />
+                <ActivityCard
+                  resource={activity}
+                  range={range}
+                  onRetry={retryActivity}
+                  containerStyle={styles.wideActivityCard}
+                />
+              </View>
             </View>
           ) : (
             <>
@@ -128,6 +141,10 @@ export default function HomeScreen() {
                 />
                 <BodyWeightCard containerStyle={styles.summaryCard} />
               </View>
+              <LogWorkoutButton
+                onPress={() => setLogWorkoutVisible(true)}
+                containerStyle={styles.logWorkoutButton}
+              />
               <ActivityCard
                 resource={activity}
                 range={range}
@@ -138,6 +155,13 @@ export default function HomeScreen() {
           )}
         </View>
       </ScrollView>
+
+      {logWorkoutVisible ? (
+        <LogWorkoutModal
+          onClose={() => setLogWorkoutVisible(false)}
+          onLogged={handleWorkoutLogged}
+        />
+      ) : null}
     </View>
   );
 }
@@ -191,6 +215,9 @@ const styles = StyleSheet.create({
   activitySpacing: {
     marginTop: space.md,
   },
+  logWorkoutButton: {
+    marginTop: space.md,
+  },
   wideGrid: {
     flexDirection: "row",
     alignItems: "stretch",
@@ -203,5 +230,9 @@ const styles = StyleSheet.create({
   wideActivity: {
     flex: 1,
     minWidth: 0,
+    gap: space.md,
+  },
+  wideActivityCard: {
+    flex: 1,
   },
 });

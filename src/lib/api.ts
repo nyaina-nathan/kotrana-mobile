@@ -75,6 +75,53 @@ export type ActivityResponse = {
   data: ActivityDay[];
 };
 
+export type Workout = {
+  id: string;
+  performedAt: string;
+  finishedAt: string | null;
+  notes: string | null;
+};
+
+export type CreateWorkoutInput = {
+  performedAt?: string;
+  notes?: string;
+};
+
+export type WorkoutSet = {
+  id: string;
+  exerciseId: string;
+  position: number;
+  reps: number | null;
+  durationSeconds: number | null;
+  weightKg: number | null;
+};
+
+export type CreateSetInput = {
+  exerciseId: string;
+  reps?: number;
+  durationSeconds?: number;
+  weightKg?: number;
+};
+
+export type FinishWorkoutInput = {
+  finishedAt?: string;
+};
+
+export type FinishExercise = {
+  exerciseId: string;
+  name: string;
+  unit: TrackingType;
+  previousTotal: number | null;
+  total: number;
+  difference: number | null;
+};
+
+export type FinishResult = {
+  id: string;
+  finishedAt: string;
+  exercises: FinishExercise[];
+};
+
 export type LoginInput = {
   email: string;
   password: string;
@@ -307,6 +354,36 @@ export async function getActivity(
   const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
   const response = await apiRequest<ActivityResponse>(`/activity?${query}`);
   return response.data;
+}
+
+export function createWorkout(input: CreateWorkoutInput): Promise<Workout> {
+  return apiRequest<Workout>("/workouts", { method: "POST", body: input });
+}
+
+export function deleteWorkout(id: string): Promise<void> {
+  return apiRequest<void>(`/workouts/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export function addWorkoutSet(
+  workoutId: string,
+  input: CreateSetInput,
+): Promise<WorkoutSet> {
+  return apiRequest<WorkoutSet>(
+    `/workouts/${encodeURIComponent(workoutId)}/sets`,
+    { method: "POST", body: input },
+  );
+}
+
+export function finishWorkout(
+  workoutId: string,
+  input: FinishWorkoutInput = {},
+): Promise<FinishResult> {
+  return apiRequest<FinishResult>(
+    `/workouts/${encodeURIComponent(workoutId)}/finish`,
+    { method: "POST", body: input },
+  );
 }
 
 export async function getExercises(): Promise<Exercise[]> {
