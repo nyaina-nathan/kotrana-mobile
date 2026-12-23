@@ -119,6 +119,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setState({ status: "unauthenticated", user: null, bootstrapError: null });
         return;
       }
+      if (__DEV__) {
+        console.warn("[auth] session check failed", error);
+      }
       setState({
         status: "error",
         user: null,
@@ -166,6 +169,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         await dataStore.prepareUser(cachedUser.id);
       } catch (error) {
+        if (__DEV__) {
+          console.warn("[auth] local database failed to open", error);
+        }
         setState({
           status: "error",
           user: null,
