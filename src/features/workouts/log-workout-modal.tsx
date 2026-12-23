@@ -22,14 +22,8 @@ import {
   validateTrackingValue,
   type DateTimeRangeErrors,
 } from "@/features/workouts/validation";
-import {
-  addWorkoutSet,
-  createWorkout,
-  deleteWorkout,
-  finishWorkout,
-  getExercises,
-  type Exercise,
-} from "@/lib/api";
+import { dataStore } from "@/lib/data/store";
+import type { Exercise } from "@/lib/api";
 import { useTheme } from "@/theme/theme-provider";
 import { fonts, radius, space } from "@/theme/tokens";
 
@@ -156,7 +150,7 @@ export function LogWorkoutModal({
     setExerciseResource({ data: null, loading: true, error: null });
 
     try {
-      const data = await getExercises();
+      const data = await dataStore.listExercises();
       if (!mounted.current || requestId !== exerciseRequest.current) {
         return;
       }
@@ -338,7 +332,7 @@ export function LogWorkoutModal({
     let createdWorkoutId: string | null = null;
 
     try {
-      const workout = await createWorkout({
+      const workout = await dataStore.createWorkout({
         performedAt: range.start.toISOString(),
       });
       createdWorkoutId = workout.id;
@@ -347,17 +341,17 @@ export function LogWorkoutModal({
         const shared = { exerciseId: item.exercise.id };
         for (const set of item.sets) {
           if (item.exercise.trackingType === "duration") {
-            await addWorkoutSet(workout.id, {
+            await dataStore.addWorkoutSet(workout.id, {
               ...shared,
               durationSeconds: set.value,
             });
           } else {
-            await addWorkoutSet(workout.id, { ...shared, reps: set.value });
+            await dataStore.addWorkoutSet(workout.id, { ...shared, reps: set.value });
           }
         }
       }
 
-      await finishWorkout(workout.id, {
+      await dataStore.finishWorkout(workout.id, {
         finishedAt: range.end.toISOString(),
         durationMinutes: Math.max(
           0,
@@ -370,7 +364,7 @@ export function LogWorkoutModal({
     } catch (error) {
       if (createdWorkoutId) {
         try {
-          await deleteWorkout(createdWorkoutId);
+          await dataStore.deleteWorkout(createdWorkoutId);
         } catch {
           // Best-effort cleanup; the workout stays unfinished if this fails.
         }

@@ -1,13 +1,15 @@
 import { Stack } from "expo-router";
 
 import { ActiveWorkoutProvider } from "@/features/workouts/active-workout-provider";
+import { SyncProvider } from "@/lib/sync/sync-provider";
 import { useTheme } from "@/theme/theme-provider";
 
 export default function AppLayout() {
   const { palette } = useTheme();
 
   return (
-    <ActiveWorkoutProvider>
+    <SyncProvider>
+      <ActiveWorkoutProvider>
       <Stack
         screenOptions={{
           headerShown: false,
@@ -29,6 +31,7 @@ export default function AppLayout() {
           options={{ animation: "slide_from_right" }}
         />
       </Stack>
-    </ActiveWorkoutProvider>
+      </ActiveWorkoutProvider>
+    </SyncProvider>
   );
 }

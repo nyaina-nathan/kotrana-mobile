@@ -16,10 +16,8 @@ import type { ExerciseMeta } from "@/features/workouts/types";
 import { useWorkoutDetail } from "@/features/workouts/use-workout-detail";
 import { WorkoutDetailView } from "@/features/workouts/workout-detail-view";
 import { WorkoutTopBar } from "@/features/workouts/workout-top-bar";
-import {
-  finishWorkout as finishWorkoutRequest,
-  type WorkoutSet,
-} from "@/lib/api";
+import { dataStore } from "@/lib/data/store";
+import type { WorkoutSet } from "@/lib/api";
 import { useTheme } from "@/theme/theme-provider";
 import { fonts, radius, space } from "@/theme/tokens";
 
@@ -100,7 +98,7 @@ function WorkoutDetailContent({ workoutId, summary }: DetailContentProps) {
     }
     const id = ++comparisonRequest.current;
     try {
-      const result = await finishWorkoutRequest(workoutId);
+      const result = await dataStore.computeFinishResult(workoutId);
       if (comparisonRequest.current === id) {
         recordFinishResult(result);
       }

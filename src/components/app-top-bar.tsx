@@ -8,6 +8,7 @@ import {
 } from "react-native";
 
 import { Notice } from "@/components/notice";
+import { SyncIndicator } from "@/components/sync-indicator";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Wordmark } from "@/components/wordmark";
 import { useAuth } from "@/features/auth/auth-provider";
@@ -53,6 +54,7 @@ export function AppTopBar() {
         <Wordmark color={palette.ink} compact={width < 380} />
 
         <View style={styles.actions}>
+          <SyncIndicator />
           <ThemeToggle />
           <Pressable
             accessibilityRole="button"

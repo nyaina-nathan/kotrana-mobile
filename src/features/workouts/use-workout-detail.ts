@@ -1,151 +1,56 @@
-import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useMemo } from "react";
 
 import type { ExerciseMeta } from "@/features/workouts/types";
-import { describeWorkoutDetailError } from "@/features/workouts/validation";
-import {
-  ApiError,
-  addWorkoutSet,
-  deleteWorkoutSet,
-  getExercises,
-  getWorkout,
-  updateWorkoutSet,
-  type Exercise,
-  type WorkoutDetail,
-  type WorkoutSet,
-} from "@/lib/api";
-
-type DetailResource = {
-  workout: WorkoutDetail | null;
-  exercises: Exercise[] | null;
-  loading: boolean;
-  error: string | null;
-  notFound: boolean;
-};
+import { useLocalData } from "@/lib/data/use-local-data";
+import { dataStore } from "@/lib/data/store";
+import type { Exercise, WorkoutSet } from "@/lib/api";
 
 function sortByPosition(sets: WorkoutSet[]): WorkoutSet[] {
   return [...sets].sort((a, b) => a.position - b.position);
 }
 
+function sortExercises(exercises: Exercise[]): Exercise[] {
+  return [...exercises].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+  );
+}
+
 export function useWorkoutDetail(workoutId: string) {
-  const [resource, setResource] = useState<DetailResource>({
-    workout: null,
-    exercises: null,
-    loading: true,
-    error: null,
-    notFound: false,
-  });
+  const { data, loading, error: loadError, reload } = useLocalData(async () => {
+    if (!workoutId) {
+      return { workout: null, exercises: null };
+    }
+    const [workout, exercises] = await Promise.all([
+      dataStore.getWorkout(workoutId),
+      dataStore.listExercises(),
+    ]);
+    return { workout, exercises };
+  }, [workoutId]);
 
-  const mounted = useRef(true);
-  const requestId = useRef(0);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
-  const load = useCallback(
-    async (showLoading: boolean) => {
-      if (!workoutId) {
-        setResource({
-          workout: null,
-          exercises: null,
-          loading: false,
-          error: "Workout not found",
-          notFound: true,
-        });
-        return;
-      }
-
-      const id = ++requestId.current;
-      if (showLoading) {
-        setResource((current) => ({
-          ...current,
-          loading: true,
-          error: null,
-          notFound: false,
-        }));
-      }
-
-      try {
-        const [workout, exercises] = await Promise.all([
-          getWorkout(workoutId),
-          getExercises(),
-        ]);
-        if (!mounted.current || id !== requestId.current) {
-          return;
-        }
-        const sortedExercises = [...exercises].sort((a, b) =>
-          a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
-        );
-        setResource({
-          workout: { ...workout, sets: sortByPosition(workout.sets) },
-          exercises: sortedExercises,
-          loading: false,
-          error: null,
-          notFound: false,
-        });
-      } catch (error) {
-        if (!mounted.current || id !== requestId.current) {
-          return;
-        }
-        if (error instanceof ApiError && error.status === 404) {
-          setResource({
-            workout: null,
-            exercises: null,
-            loading: false,
-            error: "Workout not found",
-            notFound: true,
-          });
-          return;
-        }
-        setResource((current) => ({
-          ...current,
-          loading: false,
-          error: describeWorkoutDetailError(error),
-          notFound: false,
-        }));
-      }
-    },
-    [workoutId],
+  const workout = useMemo(
+    () =>
+      data?.workout
+        ? { ...data.workout, sets: sortByPosition(data.workout.sets) }
+        : null,
+    [data],
+  );
+  const exercises = useMemo(
+    () => (data?.exercises ? sortExercises(data.exercises) : null),
+    [data],
   );
 
-  useFocusEffect(
-    useCallback(() => {
-      void load(false);
-    }, [load]),
-  );
-
-  const retry = useCallback(() => load(true), [load]);
+  const notFound =
+    !loading && loadError === null && data !== null && workout === null;
+  const error = loadError ?? (notFound ? "Workout not found" : null);
 
   const addSet = useCallback(
     async (exercise: ExerciseMeta, value: number) => {
-      const created = await addWorkoutSet(
+      const created = await dataStore.addWorkoutSet(
         workoutId,
         exercise.trackingType === "duration"
           ? { exerciseId: exercise.id, durationSeconds: value }
           : { exerciseId: exercise.id, reps: value },
       );
-      if (!mounted.current) {
-        return created;
-      }
-      setResource((current) => {
-        if (!current.workout) {
-          return current;
-        }
-        const existing = current.workout.sets.filter(
-          (set) => set.id !== created.id,
-        );
-        return {
-          ...current,
-          workout: {
-            ...current.workout,
-            sets: sortByPosition([...existing, created]),
-          },
-        };
-      });
       return created;
     },
     [workoutId],
@@ -153,62 +58,28 @@ export function useWorkoutDetail(workoutId: string) {
 
   const updateSet = useCallback(
     async (exercise: ExerciseMeta, set: WorkoutSet, value: number) => {
-      const updated = await updateWorkoutSet(
+      const updated = await dataStore.updateWorkoutSet(
         set.id,
         exercise.trackingType === "duration"
           ? { durationSeconds: value }
           : { reps: value },
       );
-      if (!mounted.current) {
-        return updated;
-      }
-      setResource((current) => {
-        if (!current.workout) {
-          return current;
-        }
-        return {
-          ...current,
-          workout: {
-            ...current.workout,
-            sets: sortByPosition(
-              current.workout.sets.map((item) =>
-                item.id === updated.id ? updated : item,
-              ),
-            ),
-          },
-        };
-      });
       return updated;
     },
     [],
   );
 
   const deleteSet = useCallback(async (setId: string) => {
-    await deleteWorkoutSet(setId);
-    if (!mounted.current) {
-      return;
-    }
-    setResource((current) => {
-      if (!current.workout) {
-        return current;
-      }
-      return {
-        ...current,
-        workout: {
-          ...current.workout,
-          sets: current.workout.sets.filter((set) => set.id !== setId),
-        },
-      };
-    });
+    await dataStore.deleteWorkoutSet(setId);
   }, []);
 
   return {
-    workout: resource.workout,
-    exercises: resource.exercises,
-    loading: resource.loading,
-    error: resource.error,
-    notFound: resource.notFound,
-    retry,
+    workout,
+    exercises,
+    loading,
+    error,
+    notFound,
+    retry: reload,
     addSet,
     updateSet,
     deleteSet,
