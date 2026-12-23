@@ -1,23 +1,27 @@
 import Feather from "@expo/vector-icons/Feather";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import {
   Platform,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from "react-native";
 
 import { Notice } from "@/components/notice";
+import { SettingsMenu, type MenuAnchor } from "@/components/settings-menu";
 import { SyncIndicator } from "@/components/sync-indicator";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Wordmark } from "@/components/wordmark";
 import { useAuth } from "@/features/auth/auth-provider";
 import { getSignOutFailure } from "@/features/auth/validation";
 import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { useTheme } from "@/theme/theme-provider";
-import { fonts, radius, space } from "@/theme/tokens";
+import { radius, space } from "@/theme/tokens";
 
 export function AppTopBar() {
   const { palette } = useTheme();
@@ -25,7 +29,10 @@ export function AppTopBar() {
   const { width } = useWindowDimensions();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const menuButton = useRef<ComponentRef<typeof Pressable>>(null);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -35,11 +42,30 @@ export function AppTopBar() {
     };
   }, []);
 
+  const openMenu = () => {
+    const node = menuButton.current;
+    if (!node) {
+      setMenuOpen(true);
+      return;
+    }
+
+    node.measureInWindow((x, y, anchorWidth, anchorHeight) => {
+      setMenuAnchor({ x, y, width: anchorWidth, height: anchorHeight });
+      setMenuOpen(true);
+    });
+  };
+
+  const handleOpenSettings = () => {
+    setMenuOpen(false);
+    setSettingsOpen(true);
+  };
+
   const handleSignOut = async () => {
     if (signingOut) {
       return;
     }
 
+    setMenuOpen(false);
     setSigningOut(true);
     setSignOutError(null);
     try {
@@ -61,9 +87,11 @@ export function AppTopBar() {
         <View style={styles.actions}>
           <SyncIndicator />
           <Pressable
+            ref={menuButton}
             accessibilityRole="button"
-            accessibilityLabel="Open settings"
-            onPress={() => setSettingsOpen(true)}
+            accessibilityLabel="Open settings menu"
+            accessibilityState={{ expanded: menuOpen }}
+            onPress={openMenu}
             style={({ pressed }) => [
               styles.iconButton,
               Platform.OS === "web" ? styles.pointer : null,
@@ -76,31 +104,6 @@ export function AppTopBar() {
           >
             <Feather name="sliders" size={15} color={palette.ink} />
           </Pressable>
-          <ThemeToggle />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              signingOut ? "Signing out" : "Sign out of your account"
-            }
-            accessibilityState={{ disabled: signingOut, busy: signingOut }}
-            disabled={signingOut}
-            onPress={() => void handleSignOut()}
-            style={({ pressed }) => [
-              styles.signOutButton,
-              {
-                borderColor: palette.rule,
-                opacity: signingOut ? 0.45 : pressed ? 0.62 : 1,
-                transform: [{ scale: pressed ? 0.97 : 1 }],
-              },
-            ]}
-          >
-            <Text
-              style={[styles.signOutLabel, { color: palette.ink }]}
-              maxFontSizeMultiplier={1.4}
-            >
-              Sign out
-            </Text>
-          </Pressable>
         </View>
       </View>
 
@@ -109,6 +112,15 @@ export function AppTopBar() {
           <Notice tone="error" message={signOutError} />
         </View>
       ) : null}
+
+      <SettingsMenu
+        visible={menuOpen}
+        anchor={menuAnchor}
+        signingOut={signingOut}
+        onClose={() => setMenuOpen(false)}
+        onOpenSettings={handleOpenSettings}
+        onSignOut={() => void handleSignOut()}
+      />
 
       {settingsOpen ? (
         <SettingsDialog
@@ -133,14 +145,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.xs,
   },
-  signOutButton: {
-    minHeight: 44,
-    paddingHorizontal: space.md,
-    borderWidth: 1.5,
-    borderRadius: radius.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   iconButton: {
     width: 40,
     height: 40,
@@ -151,13 +155,6 @@ const styles = StyleSheet.create({
   },
   pointer: {
     cursor: "pointer",
-  },
-  signOutLabel: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 11,
-    letterSpacing: 1.1,
-    lineHeight: 16,
-    textTransform: "uppercase",
   },
   errorWrap: {
     marginTop: space.md,
