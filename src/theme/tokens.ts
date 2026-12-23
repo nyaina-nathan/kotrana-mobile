@@ -64,12 +64,12 @@ export const palettes: Record<ThemeName, Palette> = {
 };
 
 export const fonts = {
-  display: "ChakraPetch_700Bold",
-  displaySemi: "ChakraPetch_600SemiBold",
-  body: "ChakraPetch_400Regular",
-  bodyMedium: "ChakraPetch_500Medium",
-  mono: "JetBrainsMono_400Regular",
-  monoMedium: "JetBrainsMono_500Medium",
+  display: "SpaceGrotesk_700Bold",
+  displaySemi: "SpaceGrotesk_500Medium",
+  body: "SpaceGrotesk_400Regular",
+  bodyMedium: "SpaceGrotesk_500Medium",
+  mono: "SpaceMono_400Regular",
+  monoMedium: "SpaceMono_400Regular",
 } as const;
 
 export const space = {
