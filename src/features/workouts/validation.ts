@@ -30,28 +30,39 @@ export function formatTimeInput(date: Date): string {
   return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
-export function parseLocalDateTime(
-  dateText: string,
-  timeText: string,
-): ParsedDateTime {
+export function parseDateInput(dateText: string): {
+  date: Date | null;
+  error?: string;
+} {
   const trimmedDate = dateText.trim();
-  const trimmedTime = timeText.trim();
-
   const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmedDate);
   if (!dateMatch) {
-    return { date: null, dateError: "Use YYYY-MM-DD, e.g. 2026-12-23." };
+    return { date: null, error: "Use YYYY-MM-DD, e.g. 2026-12-23." };
   }
 
   const year = Number(dateMatch[1]);
   const month = Number(dateMatch[2]);
   const day = Number(dateMatch[3]);
   if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1) {
-    return { date: null, dateError: "Enter a valid calendar date." };
+    return { date: null, error: "Enter a valid calendar date." };
   }
 
   const daysInMonth = new Date(year, month, 0).getDate();
   if (day > daysInMonth) {
-    return { date: null, dateError: "Enter a valid calendar date." };
+    return { date: null, error: "Enter a valid calendar date." };
+  }
+
+  return { date: new Date(year, month - 1, day) };
+}
+
+export function parseLocalDateTime(
+  dateText: string,
+  timeText: string,
+): ParsedDateTime {
+  const trimmedTime = timeText.trim();
+  const dateParsed = parseDateInput(dateText);
+  if (!dateParsed.date) {
+    return { date: null, dateError: dateParsed.error };
   }
 
   const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(trimmedTime);
@@ -66,7 +77,15 @@ export function parseLocalDateTime(
   }
 
   return {
-    date: new Date(year, month - 1, day, hour, minute, 0, 0),
+    date: new Date(
+      dateParsed.date.getFullYear(),
+      dateParsed.date.getMonth(),
+      dateParsed.date.getDate(),
+      hour,
+      minute,
+      0,
+      0,
+    ),
   };
 }
 

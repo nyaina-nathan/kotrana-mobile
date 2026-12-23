@@ -1,6 +1,10 @@
 import { useFocusEffect } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import {
+  toWorkoutQueryRange,
+  type WorkoutDateRange,
+} from "@/features/workouts/workout-date-range";
 import { useDataVersion } from "@/lib/data/data-version";
 import { refreshData } from "@/lib/data/refresh";
 import { dataStore } from "@/lib/data/store";
@@ -9,21 +13,35 @@ import type { WorkoutListItem } from "@/lib/api";
 const PAGE_SIZE = 20;
 
 type WorkoutsResource = {
+  key: string;
   data: WorkoutListItem[] | null;
   total: number;
   loading: boolean;
   error: string | null;
 };
 
-export function useWorkouts() {
+export function useWorkouts(dateRange: WorkoutDateRange | null = null) {
   const version = useDataVersion();
-  const [resource, setResource] = useState<WorkoutsResource>({
+  const fromDate = dateRange?.from ?? null;
+  const toDate = dateRange?.to ?? null;
+  const filterKey = `${fromDate ?? ""}|${toDate ?? ""}`;
+  const query = useMemo(
+    () => toWorkoutQueryRange(fromDate, toDate),
+    [fromDate, toDate],
+  );
+
+  const [resource, setResource] = useState<WorkoutsResource>(() => ({
+    key: filterKey,
     data: null,
     total: 0,
     loading: true,
     error: null,
-  });
-  const [pagesLoaded, setPagesLoaded] = useState(1);
+  }));
+  const [pagination, setPagination] = useState(() => ({
+    key: filterKey,
+    pages: 1,
+  }));
+  const pagesLoaded = pagination.key === filterKey ? pagination.pages : 1;
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
@@ -37,38 +55,52 @@ export function useWorkouts() {
     };
   }, []);
 
-  const load = useCallback(async (pageCount: number) => {
-    const id = ++requestId.current;
-    try {
-      // Re-query all loaded pages in one local read so appending is atomic.
-      const result = await dataStore.listWorkouts({
-        page: 1,
-        limit: PAGE_SIZE * pageCount,
-      });
-      if (!mounted.current || id !== requestId.current) {
-        return;
+  useEffect(() => {
+    // Reset pagination for a new filter so the next render loads page one.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPagination((current) =>
+      current.key === filterKey ? current : { key: filterKey, pages: 1 },
+    );
+  }, [filterKey]);
+
+  const load = useCallback(
+    async (pageCount: number) => {
+      const id = ++requestId.current;
+      try {
+        // Re-query all loaded pages in one local read so appending is atomic.
+        const result = await dataStore.listWorkouts({
+          ...query,
+          page: 1,
+          limit: PAGE_SIZE * pageCount,
+        });
+        if (!mounted.current || id !== requestId.current) {
+          return;
+        }
+        setResource({
+          key: filterKey,
+          data: result.data,
+          total: result.total,
+          loading: false,
+          error: null,
+        });
+      } catch {
+        if (!mounted.current || id !== requestId.current) {
+          return;
+        }
+        setResource((current) => ({
+          ...current,
+          key: filterKey,
+          loading: false,
+          error: "Couldn't load your workouts. Try again.",
+        }));
+      } finally {
+        if (mounted.current && id === requestId.current) {
+          setLoadingMore(false);
+        }
       }
-      setResource({
-        data: result.data,
-        total: result.total,
-        loading: false,
-        error: null,
-      });
-    } catch {
-      if (!mounted.current || id !== requestId.current) {
-        return;
-      }
-      setResource((current) => ({
-        ...current,
-        loading: false,
-        error: "Couldn't load your workouts. Try again.",
-      }));
-    } finally {
-      if (mounted.current && id === requestId.current) {
-        setLoadingMore(false);
-      }
-    }
-  }, []);
+    },
+    [filterKey, query],
+  );
 
   useEffect(() => {
     // The query is async; the loading flag only flips once it settles.
@@ -100,26 +132,32 @@ export function useWorkouts() {
     if (loadingMore) {
       return;
     }
+    if (resource.key !== filterKey) {
+      return;
+    }
     const current = resource.data;
     if (!current || current.length >= resource.total) {
       return;
     }
     setLoadingMore(true);
-    setPagesLoaded((pages) => pages + 1);
-  }, [loadingMore, resource.data, resource.total]);
+    setPagination({ key: filterKey, pages: pagesLoaded + 1 });
+  }, [filterKey, loadingMore, pagesLoaded, resource]);
+
+  const matched = resource.key === filterKey;
+  const data = matched ? resource.data : null;
+  const total = matched ? resource.total : 0;
 
   return {
-    workouts: resource.data,
-    total: resource.total,
-    loading: resource.loading,
-    error: resource.error,
+    workouts: data,
+    total,
+    loading: !matched || resource.loading,
+    error: matched ? resource.error : null,
     refreshing,
     refresh,
     retry,
     loadMore,
     loadingMore,
     loadMoreError: null as string | null,
-    hasMore:
-      resource.data !== null && resource.data.length < resource.total,
+    hasMore: data !== null && data.length < total,
   };
 }

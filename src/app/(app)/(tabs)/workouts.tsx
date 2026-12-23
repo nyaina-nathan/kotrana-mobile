@@ -20,6 +20,11 @@ import { useActiveWorkout } from "@/features/workouts/active-workout-provider";
 import { formatElapsed } from "@/features/workouts/format";
 import { useWorkouts } from "@/features/workouts/use-workouts";
 import { WorkoutCard } from "@/features/workouts/workout-card";
+import { WorkoutDateFilter } from "@/features/workouts/workout-date-filter";
+import {
+  hasWorkoutDateRange,
+  type WorkoutDateRange,
+} from "@/features/workouts/workout-date-range";
 import { WorkoutExercisePicker } from "@/features/workouts/workout-exercise-picker";
 import type { Exercise, WorkoutListItem } from "@/lib/api";
 import { useTheme } from "@/theme/theme-provider";
@@ -89,26 +94,67 @@ function LoadErrorState({
   );
 }
 
-function EmptyState({ hasActive }: { hasActive: boolean }) {
+function EmptyState({
+  hasActive,
+  filtered,
+  onClearFilter,
+}: {
+  hasActive: boolean;
+  filtered: boolean;
+  onClearFilter: () => void;
+}) {
   const { palette } = useTheme();
 
   return (
     <View style={styles.state}>
-      <Feather name="activity" size={24} color={palette.inkMuted} />
+      <Feather
+        name={filtered ? "calendar" : "activity"}
+        size={24}
+        color={palette.inkMuted}
+      />
       <Text
         style={[styles.stateTitle, { color: palette.ink }]}
         maxFontSizeMultiplier={1.4}
       >
-        {hasActive ? "No completed workouts yet" : "No workouts yet"}
+        {filtered
+          ? "No workouts in this date range"
+          : hasActive
+            ? "No completed workouts yet"
+            : "No workouts yet"}
       </Text>
       <Text
         style={[styles.stateBody, { color: palette.inkMuted }]}
         maxFontSizeMultiplier={1.5}
       >
-        {hasActive
-          ? "Finish your active workout to see it in your history."
-          : "Start a workout to log exercises and sets as you train."}
+        {filtered
+          ? "Try different dates or clear the filter to see all workouts."
+          : hasActive
+            ? "Finish your active workout to see it in your history."
+            : "Start a workout to log exercises and sets as you train."}
       </Text>
+      {filtered ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Clear date range filter"
+          onPress={onClearFilter}
+          style={({ pressed }) => [
+            styles.retryButton,
+            Platform.OS === "web" ? styles.pointer : null,
+            {
+              borderColor: palette.rule,
+              opacity: pressed ? 0.62 : 1,
+            },
+          ]}
+        >
+          <Feather name="x" size={13} color={palette.ink} />
+          <Text
+            style={[styles.retryLabel, { color: palette.ink }]}
+            maxFontSizeMultiplier={1.4}
+          >
+            Clear filter
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -238,6 +284,7 @@ export default function WorkoutsScreen() {
   const { width } = useWindowDimensions();
   const router = useRouter();
   const { activeWorkout, hydrating, startWorkout } = useActiveWorkout();
+  const [dateRange, setDateRange] = useState<WorkoutDateRange | null>(null);
   const {
     workouts,
     loading,
@@ -249,7 +296,7 @@ export default function WorkoutsScreen() {
     loadingMore,
     loadMoreError,
     hasMore,
-  } = useWorkouts();
+  } = useWorkouts(dateRange);
 
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -264,6 +311,7 @@ export default function WorkoutsScreen() {
       )
     : (workouts ?? []);
   const hasActive = activeWorkout !== null;
+  const hasDateFilter = hasWorkoutDateRange(dateRange);
 
   const openWorkout = useCallback(
     (workout: WorkoutListItem) => {
@@ -377,6 +425,10 @@ export default function WorkoutsScreen() {
               </View>
             </View>
 
+            <View style={styles.filterBar}>
+              <WorkoutDateFilter range={dateRange} onApply={setDateRange} />
+            </View>
+
             {hasActive ? (
               <View style={styles.bannerWrap}>
                 <ActiveWorkoutBanner onPress={openActive} />
@@ -396,7 +448,11 @@ export default function WorkoutsScreen() {
           ) : error ? (
             <LoadErrorState message={error} onRetry={() => void retry()} />
           ) : (
-            <EmptyState hasActive={hasActive} />
+            <EmptyState
+              hasActive={hasActive}
+              filtered={hasDateFilter}
+              onClearFilter={() => setDateRange(null)}
+            />
           )
         }
         ListFooterComponent={
@@ -502,6 +558,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     letterSpacing: 0.1,
     lineHeight: 20,
+  },
+  filterBar: {
+    marginBottom: space.lg,
   },
   bannerWrap: {
     marginBottom: space.lg,
