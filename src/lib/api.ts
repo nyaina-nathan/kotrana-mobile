@@ -1,6 +1,13 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
+import {
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+} from "@/lib/auth-tokens";
+
 export type User = {
   id: string;
   email: string;
@@ -192,6 +199,15 @@ export type RegisterInput = LoginInput & {
   displayName: string;
 };
 
+export type AuthTokens = {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+};
+
+// Login returns the user fields plus the token pair.
+type LoginResponse = User & AuthTokens;
+
 type ErrorPayload = {
   statusCode?: unknown;
   error?: unknown;
@@ -277,7 +293,11 @@ async function rawRequest<T>(
   options: RawRequestOptions = {},
 ): Promise<T> {
   const { method = "GET", body } = options;
+  const accessToken = await getAccessToken();
   const headers: Record<string, string> = { Accept: "application/json" };
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -291,7 +311,6 @@ async function rawRequest<T>(
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
-      credentials: "include",
       signal: controller.signal,
       ...(Platform.OS === "web" ? { cache: "no-store" as const } : null),
     });
@@ -324,19 +343,44 @@ async function rawRequest<T>(
 }
 
 type RequestOptions = RawRequestOptions & {
-  /** Retry once after refreshing the session when the access cookie is expired. */
+  /** Retry once after refreshing the session when the access token is expired. */
   auth?: boolean;
 };
 
-let refreshPromise: Promise<void> | null = null;
+let refreshPromise: Promise<boolean> | null = null;
 
-function refreshSession(): Promise<void> {
+async function refreshTokens(): Promise<boolean> {
+  const refreshToken = await getRefreshToken();
+  if (!refreshToken) {
+    return false;
+  }
+
+  try {
+    const tokens = await rawRequest<AuthTokens>("/auth/refresh", {
+      method: "POST",
+      body: { refreshToken },
+    });
+    await setTokens(tokens);
+    return true;
+  } catch (error) {
+    if (
+      error instanceof ApiError &&
+      (error.status === 401 || error.status === 403)
+    ) {
+      // The refresh token is expired, revoked, or reused: the session is over.
+      await clearTokens();
+      return false;
+    }
+    throw error;
+  }
+}
+
+/** Single-flight refresh; resolves false when the session cannot be renewed. */
+function refreshSession(): Promise<boolean> {
   if (!refreshPromise) {
-    refreshPromise = rawRequest<void>("/auth/refresh", { method: "POST" }).finally(
-      () => {
-        refreshPromise = null;
-      },
-    );
+    refreshPromise = refreshTokens().finally(() => {
+      refreshPromise = null;
+    });
   }
   return refreshPromise;
 }
@@ -354,21 +398,27 @@ export async function apiRequest<T>(
       throw error;
     }
 
-    try {
-      await refreshSession();
-    } catch (refreshError) {
-      if (refreshError instanceof ApiError && refreshError.status === 401) {
-        throw error;
-      }
-      throw refreshError;
+    const refreshed = await refreshSession();
+    if (!refreshed) {
+      throw error;
     }
 
     return rawRequest<T>(path, requestOptions);
   }
 }
 
-export function loginRequest(input: LoginInput): Promise<User> {
-  return rawRequest<User>("/auth/login", { method: "POST", body: input });
+export async function loginRequest(input: LoginInput): Promise<User> {
+  const response = await rawRequest<LoginResponse>("/auth/login", {
+    method: "POST",
+    body: input,
+  });
+  await setTokens(response);
+  return {
+    id: response.id,
+    email: response.email,
+    displayName: response.displayName,
+    createdAt: response.createdAt,
+  };
 }
 
 export function registerRequest(input: RegisterInput): Promise<User> {
@@ -379,8 +429,16 @@ export function getCurrentUser(): Promise<User> {
   return apiRequest<User>("/auth/me");
 }
 
-export function logoutRequest(): Promise<void> {
-  return apiRequest<void>("/auth/logout", { method: "POST" });
+export async function logoutRequest(): Promise<void> {
+  try {
+    const refreshToken = await getRefreshToken();
+    await rawRequest<void>("/auth/logout", {
+      method: "POST",
+      ...(refreshToken ? { body: { refreshToken } } : null),
+    });
+  } finally {
+    await clearTokens();
+  }
 }
 
 export async function getSplits(): Promise<Split[]> {
