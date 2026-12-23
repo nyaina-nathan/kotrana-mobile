@@ -133,6 +133,7 @@ function setChange(row: SetRow): SyncPushChange {
       reps: row.reps,
       durationSeconds: row.duration_seconds,
       weightKg: row.weight_kg,
+      weightUnit: row.weight_unit,
     },
   };
 }
@@ -442,6 +443,14 @@ async function applySetChange(
   const reps = asNumber(data.reps);
   const durationSeconds = asNumber(data.durationSeconds);
   const weightKg = asNumber(data.weightKg);
+  const weightUnit: "kg" | "lbs" =
+    data.weightUnit === "lbs"
+      ? "lbs"
+      : data.weightUnit === "kg"
+        ? "kg"
+        : existing?.weight_unit === "lbs"
+          ? "lbs"
+          : "kg";
   const updatedAt =
     typeof data.updatedAt === "string"
       ? normalizeIso(data.updatedAt)
@@ -449,8 +458,8 @@ async function applySetChange(
 
   await db.runAsync(
     `INSERT INTO sets
-      (id, workout_id, exercise_id, position, reps, duration_seconds, weight_kg, updated_at, deleted_at, dirty, synced, rejected)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, 1, 0)
+      (id, workout_id, exercise_id, position, reps, duration_seconds, weight_kg, weight_unit, updated_at, deleted_at, dirty, synced, rejected)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, 1, 0)
      ON CONFLICT(id) DO UPDATE SET
        workout_id = excluded.workout_id,
        exercise_id = excluded.exercise_id,
@@ -458,6 +467,7 @@ async function applySetChange(
        reps = excluded.reps,
        duration_seconds = excluded.duration_seconds,
        weight_kg = excluded.weight_kg,
+       weight_unit = excluded.weight_unit,
        updated_at = excluded.updated_at,
        deleted_at = NULL,
        dirty = 0,
@@ -470,6 +480,7 @@ async function applySetChange(
     reps,
     durationSeconds,
     weightKg,
+    weightUnit,
     updatedAt,
   );
 }

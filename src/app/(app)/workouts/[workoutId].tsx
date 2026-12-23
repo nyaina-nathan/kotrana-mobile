@@ -12,7 +12,10 @@ import {
 
 import { Notice } from "@/components/notice";
 import { useActiveWorkout } from "@/features/workouts/active-workout-provider";
-import type { ExerciseMeta } from "@/features/workouts/types";
+import type {
+  ExerciseMeta,
+  SetValues,
+} from "@/features/workouts/types";
 import { useWorkoutDetail } from "@/features/workouts/use-workout-detail";
 import { WorkoutDetailView } from "@/features/workouts/workout-detail-view";
 import { WorkoutTopBar } from "@/features/workouts/workout-top-bar";
@@ -110,16 +113,16 @@ function WorkoutDetailContent({ workoutId, summary }: DetailContentProps) {
   }, [finishResult, recordFinishResult, workoutId]);
 
   const handleAddSet = useCallback(
-    async (exercise: ExerciseMeta, value: number) => {
-      await addSet(exercise, value);
+    async (exercise: ExerciseMeta, values: SetValues) => {
+      await addSet(exercise, values);
       await refreshComparison();
     },
     [addSet, refreshComparison],
   );
 
   const handleUpdateSet = useCallback(
-    async (exercise: ExerciseMeta, set: WorkoutSet, value: number) => {
-      await updateSet(exercise, set, value);
+    async (exercise: ExerciseMeta, set: WorkoutSet, values: SetValues) => {
+      await updateSet(exercise, set, values);
       await refreshComparison();
     },
     [refreshComparison, updateSet],

@@ -112,6 +112,8 @@ export type UpdateWorkoutInput = {
   notes?: string;
 };
 
+export type WeightUnit = "kg" | "lbs";
+
 export type WorkoutSet = {
   id: string;
   exerciseId: string;
@@ -119,6 +121,7 @@ export type WorkoutSet = {
   reps: number | null;
   durationSeconds: number | null;
   weightKg: number | null;
+  weightUnit: WeightUnit;
 };
 
 export type WorkoutDetail = Workout & {
@@ -130,12 +133,14 @@ export type CreateSetInput = {
   reps?: number;
   durationSeconds?: number;
   weightKg?: number;
+  weightUnit?: WeightUnit;
 };
 
 export type UpdateSetInput = {
   reps?: number;
   durationSeconds?: number;
-  weightKg?: number;
+  weightKg?: number | null;
+  weightUnit?: WeightUnit;
 };
 
 export type FinishWorkoutInput = {

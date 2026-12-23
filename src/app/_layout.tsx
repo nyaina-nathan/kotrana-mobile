@@ -16,6 +16,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { BootScreen } from "@/components/boot-screen";
 import { AuthProvider, useAuth } from "@/features/auth/auth-provider";
+import { WeightUnitProvider } from "@/features/preferences/weight-unit-provider";
 import { ThemeProvider, useTheme } from "@/theme/theme-provider";
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -77,9 +78,11 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AuthProvider>
-          <RootNavigator fontsReady={fontsLoaded || Boolean(fontError)} />
-        </AuthProvider>
+        <WeightUnitProvider>
+          <AuthProvider>
+            <RootNavigator fontsReady={fontsLoaded || Boolean(fontError)} />
+          </AuthProvider>
+        </WeightUnitProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

@@ -1,9 +1,9 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 
 const MIGRATION_1 = `
-CREATE TABLE splits (
+CREATE TABLE IF NOT EXISTS splits (
   id TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL,
   days TEXT NOT NULL,
@@ -16,7 +16,7 @@ CREATE TABLE splits (
   rejected INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE exercises (
+CREATE TABLE IF NOT EXISTS exercises (
   id TEXT PRIMARY KEY NOT NULL,
   name TEXT NOT NULL,
   tracking_type TEXT NOT NULL,
@@ -28,7 +28,7 @@ CREATE TABLE exercises (
   rejected INTEGER NOT NULL DEFAULT 0
 );
 
-CREATE TABLE workouts (
+CREATE TABLE IF NOT EXISTS workouts (
   id TEXT PRIMARY KEY NOT NULL,
   performed_at TEXT NOT NULL,
   finished_at TEXT,
@@ -40,9 +40,9 @@ CREATE TABLE workouts (
   synced INTEGER NOT NULL DEFAULT 0,
   rejected INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX workouts_performed_at_idx ON workouts (performed_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS workouts_performed_at_idx ON workouts (performed_at DESC, id DESC);
 
-CREATE TABLE sets (
+CREATE TABLE IF NOT EXISTS sets (
   id TEXT PRIMARY KEY NOT NULL,
   workout_id TEXT NOT NULL,
   exercise_id TEXT NOT NULL,
@@ -56,18 +56,35 @@ CREATE TABLE sets (
   synced INTEGER NOT NULL DEFAULT 0,
   rejected INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX sets_workout_idx ON sets (workout_id, position);
+CREATE INDEX IF NOT EXISTS sets_workout_idx ON sets (workout_id, position);
 
-CREATE TABLE active_workout (
+CREATE TABLE IF NOT EXISTS active_workout (
   id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
   state TEXT NOT NULL
 );
 
-CREATE TABLE sync_meta (
+CREATE TABLE IF NOT EXISTS sync_meta (
   key TEXT PRIMARY KEY NOT NULL,
   value TEXT
 );
 `;
+
+const MIGRATION_2 = `
+ALTER TABLE sets ADD COLUMN weight_unit TEXT NOT NULL DEFAULT 'kg';
+`;
+
+async function hasSetWeightUnitColumn(db: SQLiteDatabase): Promise<boolean> {
+  const columns = await db.getAllAsync<{ name: string }>(
+    "PRAGMA table_info(sets)",
+  );
+  return columns.some((column) => column.name === "weight_unit");
+}
+
+async function ensureSetWeightUnitColumn(db: SQLiteDatabase): Promise<void> {
+  if (!(await hasSetWeightUnitColumn(db))) {
+    await db.execAsync(MIGRATION_2);
+  }
+}
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
@@ -77,9 +94,30 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
   let version = row?.user_version ?? 0;
 
   if (version < 1) {
-    await db.execAsync(MIGRATION_1);
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(MIGRATION_1);
+      await db.execAsync("PRAGMA user_version = 1");
+    });
     version = 1;
   }
+
+  if (version < 2) {
+    await db.withTransactionAsync(async () => {
+      await ensureSetWeightUnitColumn(db);
+      await db.execAsync("PRAGMA user_version = 2");
+    });
+    version = 2;
+  }
+
+  // Repair schema/version drift (for example a dev reload that set the version
+  // before the column migration ran, or vice versa).
+  const columns = await db.getAllAsync<{ name: string }>(
+    "PRAGMA table_info(sets)",
+  );
+  if (columns.length === 0) {
+    await db.execAsync(MIGRATION_1);
+  }
+  await ensureSetWeightUnitColumn(db);
 
   if (version !== DATABASE_VERSION) {
     await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

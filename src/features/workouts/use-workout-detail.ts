@@ -1,6 +1,9 @@
 import { useCallback, useMemo } from "react";
 
-import type { ExerciseMeta } from "@/features/workouts/types";
+import type {
+  ExerciseMeta,
+  SetValues,
+} from "@/features/workouts/types";
 import { useLocalData } from "@/lib/data/use-local-data";
 import { dataStore } from "@/lib/data/store";
 import type { Exercise, WorkoutSet } from "@/lib/api";
@@ -44,26 +47,30 @@ export function useWorkoutDetail(workoutId: string) {
   const error = loadError ?? (notFound ? "Workout not found" : null);
 
   const addSet = useCallback(
-    async (exercise: ExerciseMeta, value: number) => {
-      const created = await dataStore.addWorkoutSet(
-        workoutId,
-        exercise.trackingType === "duration"
-          ? { exerciseId: exercise.id, durationSeconds: value }
-          : { exerciseId: exercise.id, reps: value },
-      );
+    async (exercise: ExerciseMeta, values: SetValues) => {
+      const created = await dataStore.addWorkoutSet(workoutId, {
+        exerciseId: exercise.id,
+        ...(exercise.trackingType === "duration"
+          ? { durationSeconds: values.value }
+          : { reps: values.value }),
+        ...(values.weightKg !== null
+          ? { weightKg: values.weightKg, weightUnit: values.weightUnit }
+          : {}),
+      });
       return created;
     },
     [workoutId],
   );
 
   const updateSet = useCallback(
-    async (exercise: ExerciseMeta, set: WorkoutSet, value: number) => {
-      const updated = await dataStore.updateWorkoutSet(
-        set.id,
-        exercise.trackingType === "duration"
-          ? { durationSeconds: value }
-          : { reps: value },
-      );
+    async (exercise: ExerciseMeta, set: WorkoutSet, values: SetValues) => {
+      const updated = await dataStore.updateWorkoutSet(set.id, {
+        ...(exercise.trackingType === "duration"
+          ? { durationSeconds: values.value }
+          : { reps: values.value }),
+        weightKg: values.weightKg,
+        weightUnit: values.weightUnit,
+      });
       return updated;
     },
     [],

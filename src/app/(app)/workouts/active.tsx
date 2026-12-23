@@ -24,6 +24,7 @@ import { formatElapsed } from "@/features/workouts/format";
 import type {
   ExerciseMeta,
   ExerciseSetGroup,
+  SetValues,
 } from "@/features/workouts/types";
 import { useWorkoutDetail } from "@/features/workouts/use-workout-detail";
 import { WorkoutExercisePicker } from "@/features/workouts/workout-exercise-picker";
@@ -138,15 +139,15 @@ function ActiveWorkoutSession({
   );
 
   const handleAddSet = useCallback(
-    async (exercise: ExerciseMeta, value: number) => {
-      await addSet(exercise, value);
+    async (exercise: ExerciseMeta, values: SetValues) => {
+      await addSet(exercise, values);
     },
     [addSet],
   );
 
   const handleUpdateSet = useCallback(
-    async (exercise: ExerciseMeta, set: WorkoutSet, value: number) => {
-      await updateSet(exercise, set, value);
+    async (exercise: ExerciseMeta, set: WorkoutSet, values: SetValues) => {
+      await updateSet(exercise, set, values);
     },
     [updateSet],
   );

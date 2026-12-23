@@ -1,5 +1,7 @@
+import Feather from "@expo/vector-icons/Feather";
 import { useEffect, useRef, useState } from "react";
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,6 +15,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { Wordmark } from "@/components/wordmark";
 import { useAuth } from "@/features/auth/auth-provider";
 import { getSignOutFailure } from "@/features/auth/validation";
+import { SettingsDialog } from "@/features/settings/settings-dialog";
 import { useTheme } from "@/theme/theme-provider";
 import { fonts, radius, space } from "@/theme/tokens";
 
@@ -22,6 +25,7 @@ export function AppTopBar() {
   const { width } = useWindowDimensions();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -51,10 +55,27 @@ export function AppTopBar() {
   return (
     <View>
       <View style={styles.topBar}>
+
         <Wordmark color={palette.ink} compact={width < 380} />
 
         <View style={styles.actions}>
           <SyncIndicator />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open settings"
+            onPress={() => setSettingsOpen(true)}
+            style={({ pressed }) => [
+              styles.iconButton,
+              Platform.OS === "web" ? styles.pointer : null,
+              {
+                borderColor: palette.rule,
+                opacity: pressed ? 0.62 : 1,
+                transform: [{ scale: pressed ? 0.97 : 1 }],
+              },
+            ]}
+          >
+            <Feather name="sliders" size={15} color={palette.ink} />
+          </Pressable>
           <ThemeToggle />
           <Pressable
             accessibilityRole="button"
@@ -88,6 +109,13 @@ export function AppTopBar() {
           <Notice tone="error" message={signOutError} />
         </View>
       ) : null}
+
+      {settingsOpen ? (
+        <SettingsDialog
+          visible
+          onClose={() => setSettingsOpen(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -112,6 +140,17 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     alignItems: "center",
     justifyContent: "center",
+  },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderWidth: 1.5,
+    borderRadius: radius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pointer: {
+    cursor: "pointer",
   },
   signOutLabel: {
     fontFamily: fonts.monoMedium,

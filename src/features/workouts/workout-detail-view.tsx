@@ -16,7 +16,10 @@ import {
   formatWorkoutDateTime,
   formatWorkoutDay,
 } from "@/features/workouts/format";
-import type { ExerciseSetGroup } from "@/features/workouts/types";
+import type {
+  ExerciseSetGroup,
+  SetValues,
+} from "@/features/workouts/types";
 import { WorkoutSetsEditor } from "@/features/workouts/workout-sets-editor";
 import type {
   Exercise,
@@ -34,11 +37,14 @@ type WorkoutDetailViewProps = {
   summary: boolean;
   finishResult: FinishResult | null;
   onDone: () => void;
-  onAddSet: (exercise: ExerciseSetGroup["exercise"], value: number) => Promise<void>;
+  onAddSet: (
+    exercise: ExerciseSetGroup["exercise"],
+    values: SetValues,
+  ) => Promise<void>;
   onUpdateSet: (
     exercise: ExerciseSetGroup["exercise"],
     set: WorkoutSet,
-    value: number,
+    values: SetValues,
   ) => Promise<void>;
   onDeleteSet: (
     exercise: ExerciseSetGroup["exercise"],

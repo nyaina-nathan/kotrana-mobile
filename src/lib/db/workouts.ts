@@ -14,6 +14,7 @@ import {
   type TrackingType,
   type UpdateSetInput,
   type UpdateWorkoutInput,
+  type WeightUnit,
   type Workout,
   type WorkoutDetail,
   type WorkoutListItem,
@@ -43,6 +44,7 @@ export type SetRow = {
   reps: number | null;
   duration_seconds: number | null;
   weight_kg: number | null;
+  weight_unit: WeightUnit;
   updated_at: string;
   deleted_at: string | null;
   dirty: number;
@@ -75,6 +77,7 @@ function toWorkoutSet(row: SetRow): WorkoutSet {
     reps: row.reps,
     durationSeconds: row.duration_seconds,
     weightKg: row.weight_kg,
+    weightUnit: row.weight_unit === "lbs" ? "lbs" : "kg",
   };
 }
 
@@ -287,8 +290,8 @@ export async function addWorkoutSet(
     const id = newId();
     await db.runAsync(
       `INSERT INTO sets
-        (id, workout_id, exercise_id, position, reps, duration_seconds, weight_kg, updated_at, deleted_at, dirty, synced, rejected)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 1, 0, 0)`,
+        (id, workout_id, exercise_id, position, reps, duration_seconds, weight_kg, weight_unit, updated_at, deleted_at, dirty, synced, rejected)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1, 0, 0)`,
       id,
       workoutId,
       input.exerciseId,
@@ -296,6 +299,7 @@ export async function addWorkoutSet(
       input.reps ?? null,
       input.durationSeconds ?? null,
       input.weightKg ?? null,
+      input.weightUnit === "lbs" ? "lbs" : "kg",
       now,
     );
     return readSet(db, id);
@@ -346,14 +350,17 @@ export async function updateWorkoutSet(
         : existing.duration_seconds;
     const weightKg =
       input.weightKg !== undefined ? input.weightKg : existing.weight_kg;
+    const weightUnit =
+      input.weightUnit !== undefined ? input.weightUnit : existing.weight_unit;
 
     await db.runAsync(
       `UPDATE sets
-       SET reps = ?, duration_seconds = ?, weight_kg = ?, updated_at = ?, dirty = 1, rejected = 0
+       SET reps = ?, duration_seconds = ?, weight_kg = ?, weight_unit = ?, updated_at = ?, dirty = 1, rejected = 0
        WHERE id = ?`,
       reps,
       durationSeconds,
       weightKg,
+      weightUnit,
       nowIso(),
       id,
     );
