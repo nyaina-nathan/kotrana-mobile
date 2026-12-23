@@ -2,6 +2,7 @@ export type WebDateFieldProps = {
   label: string;
   accessibilityLabel: string;
   value: string;
+  max?: string;
   error?: string;
   onChangeText: (value: string) => void;
 };

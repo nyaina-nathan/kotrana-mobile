@@ -13,7 +13,7 @@ export function toKilograms(value: number, unit: WeightUnit): number {
   return Math.round(kg * 1000) / 1000;
 }
 
-function fromKilograms(weightKg: number, unit: WeightUnit): number {
+export function fromKilograms(weightKg: number, unit: WeightUnit): number {
   return unit === "lbs" ? weightKg / KG_PER_LB : weightKg;
 }
 

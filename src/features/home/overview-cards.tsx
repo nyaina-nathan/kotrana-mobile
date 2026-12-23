@@ -17,8 +17,17 @@ import {
   type ActivityMonth,
   type ActivityRange,
 } from "@/features/home/date";
+import { formatDateLabel } from "@/features/body-weight/date";
+import { latestBodyWeight } from "@/features/body-weight/entries";
 import type { HomeResource } from "@/features/home/use-home-data";
-import type { ActivityDay, Split, Weekday } from "@/lib/api";
+import { useWeightUnit } from "@/features/preferences/weight-unit-provider";
+import { formatWeightValue } from "@/features/workouts/weight";
+import type {
+  ActivityDay,
+  BodyWeightEntry,
+  Split,
+  Weekday,
+} from "@/lib/api";
 import { useTheme } from "@/theme/theme-provider";
 import { fonts, radius, space } from "@/theme/tokens";
 
@@ -178,17 +187,33 @@ export function SplitCard({
   );
 }
 
-export function BodyWeightCard({
-  containerStyle,
-}: {
+type BodyWeightCardProps = {
+  resource: HomeResource<BodyWeightEntry[]>;
+  onRetry: () => void;
   containerStyle?: StyleProp<ViewStyle>;
-}) {
+};
+
+export function BodyWeightCard({
+  resource,
+  onRetry,
+  containerStyle,
+}: BodyWeightCardProps) {
   const { palette } = useTheme();
+  const { weightUnit } = useWeightUnit();
+  const latest = latestBodyWeight(resource.data ?? []);
+  const weight = latest
+    ? formatWeightValue(latest.weightKg, weightUnit)
+    : null;
+  const dateLabel = latest ? formatDateLabel(latest.measuredOn) : null;
 
   return (
     <View
-      accessible
-      accessibilityLabel="Body weight, not tracked yet"
+      accessible={weight !== null}
+      accessibilityLabel={
+        weight !== null
+          ? `Body weight ${weight} ${weightUnit}, ${dateLabel}`
+          : undefined
+      }
       style={[
         styles.card,
         { backgroundColor: palette.surface, borderColor: palette.ruleSoft },
@@ -202,25 +227,54 @@ export function BodyWeightCard({
         Body weight
       </Text>
 
-      <View style={styles.splitBody}>
-        <Text
-          style={[styles.weightValue, { color: palette.ink }]}
-          maxFontSizeMultiplier={1.3}
-        >
-          —
-        </Text>
-        <View style={styles.metaRow}>
-          <View
-            style={[styles.metaMark, { backgroundColor: palette.inkSubtle }]}
-          />
+      {resource.loading && !resource.data ? (
+        <CardState loading error={null} onRetry={onRetry} />
+      ) : resource.error && !resource.data ? (
+        <CardState loading={false} error={resource.error} onRetry={onRetry} />
+      ) : latest ? (
+        <View style={styles.splitBody}>
           <Text
-            style={[styles.metaText, { color: palette.inkMuted }]}
-            maxFontSizeMultiplier={1.5}
+            style={[styles.weightValue, { color: palette.ink }]}
+            maxFontSizeMultiplier={1.3}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.72}
           >
-            Not tracked yet
+            {weight}
           </Text>
+          <View style={styles.metaRow}>
+            <View
+              style={[styles.metaMark, { backgroundColor: palette.ink }]}
+            />
+            <Text
+              style={[styles.metaText, { color: palette.inkMuted }]}
+              maxFontSizeMultiplier={1.5}
+            >
+              {`${weightUnit} · ${dateLabel}`}
+            </Text>
+          </View>
         </View>
-      </View>
+      ) : (
+        <View style={styles.splitBody}>
+          <Text
+            style={[styles.weightValue, { color: palette.ink }]}
+            maxFontSizeMultiplier={1.3}
+          >
+            —
+          </Text>
+          <View style={styles.metaRow}>
+            <View
+              style={[styles.metaMark, { backgroundColor: palette.inkSubtle }]}
+            />
+            <Text
+              style={[styles.metaText, { color: palette.inkMuted }]}
+              maxFontSizeMultiplier={1.5}
+            >
+              Not tracked yet
+            </Text>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -456,9 +510,9 @@ const styles = StyleSheet.create({
   },
   weightValue: {
     fontFamily: fonts.display,
-    fontSize: 46,
-    letterSpacing: -1,
-    lineHeight: 48,
+    fontSize: 40,
+    letterSpacing: -0.8,
+    lineHeight: 44,
     fontVariant: ["tabular-nums"],
   },
   metaRow: {

@@ -10,6 +10,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppTopBar } from "@/components/app-top-bar";
+import { BodyWeightTrendCard } from "@/features/body-weight/body-weight-trend-card";
+import { LogBodyWeightModal } from "@/features/body-weight/log-body-weight-modal";
 import {
   formatLongDate,
   getLocalWeekday,
@@ -30,18 +32,25 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [logWorkoutVisible, setLogWorkoutVisible] = useState(false);
+  const [logWeightVisible, setLogWeightVisible] = useState(false);
   const {
     splits,
     activity,
+    bodyWeights,
     range,
     refreshing,
     refresh,
     retrySplits,
     retryActivity,
+    retryBodyWeights,
   } = useHomeData();
 
   const handleWorkoutLogged = () => {
     void refresh();
+  };
+
+  const handleWeightRecorded = () => {
+    void retryBodyWeights();
   };
 
   const now = new Date();
@@ -109,27 +118,38 @@ export default function HomeScreen() {
           </View>
 
           {wide ? (
-            <View style={styles.wideGrid}>
-              <View style={styles.wideSummary}>
-                <SplitCard
-                  resource={splits}
-                  weekday={weekday}
-                  onRetry={retrySplits}
-                />
-                <BodyWeightCard />
+            <>
+              <View style={styles.wideGrid}>
+                <View style={styles.wideSummary}>
+                  <SplitCard
+                    resource={splits}
+                    weekday={weekday}
+                    onRetry={retrySplits}
+                  />
+                  <BodyWeightCard
+                    resource={bodyWeights}
+                    onRetry={retryBodyWeights}
+                  />
+                </View>
+                <View style={styles.wideActivity}>
+                  <LogWorkoutButton
+                    onPress={() => setLogWorkoutVisible(true)}
+                  />
+                  <ActivityCard
+                    resource={activity}
+                    range={range}
+                    onRetry={retryActivity}
+                    containerStyle={styles.wideActivityCard}
+                  />
+                </View>
               </View>
-              <View style={styles.wideActivity}>
-                <LogWorkoutButton
-                  onPress={() => setLogWorkoutVisible(true)}
-                />
-                <ActivityCard
-                  resource={activity}
-                  range={range}
-                  onRetry={retryActivity}
-                  containerStyle={styles.wideActivityCard}
-                />
-              </View>
-            </View>
+              <BodyWeightTrendCard
+                resource={bodyWeights}
+                onRecord={() => setLogWeightVisible(true)}
+                onRetry={retryBodyWeights}
+                containerStyle={styles.trendSpacing}
+              />
+            </>
           ) : (
             <>
               <View style={styles.summaryRow}>
@@ -139,8 +159,18 @@ export default function HomeScreen() {
                   onRetry={retrySplits}
                   containerStyle={styles.summaryCard}
                 />
-                <BodyWeightCard containerStyle={styles.summaryCard} />
+                <BodyWeightCard
+                  resource={bodyWeights}
+                  onRetry={retryBodyWeights}
+                  containerStyle={styles.summaryCard}
+                />
               </View>
+              <BodyWeightTrendCard
+                resource={bodyWeights}
+                onRecord={() => setLogWeightVisible(true)}
+                onRetry={retryBodyWeights}
+                containerStyle={styles.trendSpacing}
+              />
               <LogWorkoutButton
                 onPress={() => setLogWorkoutVisible(true)}
                 containerStyle={styles.logWorkoutButton}
@@ -160,6 +190,13 @@ export default function HomeScreen() {
         <LogWorkoutModal
           onClose={() => setLogWorkoutVisible(false)}
           onLogged={handleWorkoutLogged}
+        />
+      ) : null}
+
+      {logWeightVisible ? (
+        <LogBodyWeightModal
+          onClose={() => setLogWeightVisible(false)}
+          onRecorded={handleWeightRecorded}
         />
       ) : null}
     </View>
@@ -213,6 +250,9 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   activitySpacing: {
+    marginTop: space.md,
+  },
+  trendSpacing: {
     marginTop: space.md,
   },
   logWorkoutButton: {

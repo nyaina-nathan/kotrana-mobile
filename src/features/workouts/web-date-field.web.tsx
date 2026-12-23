@@ -9,6 +9,7 @@ export type WebDateFieldProps = {
   label: string;
   accessibilityLabel: string;
   value: string;
+  max?: string;
   error?: string;
   onChangeText: (value: string) => void;
 };
@@ -17,6 +18,7 @@ export function WebDateField({
   label,
   accessibilityLabel,
   value,
+  max,
   error,
   onChangeText,
 }: WebDateFieldProps) {
@@ -66,6 +68,7 @@ export function WebDateField({
           aria-label={accessibilityLabel}
           aria-invalid={Boolean(error)}
           value={value}
+          max={max}
           onChange={(event) => onChangeText(event.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
