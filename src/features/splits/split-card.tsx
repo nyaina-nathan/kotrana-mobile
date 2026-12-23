@@ -3,7 +3,6 @@ import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import {
   WEEKDAYS,
-  WEEKDAY_SHORT_LABELS,
   countTrainingDays,
   formatSplitDate,
   formatSplitLabel,
@@ -78,13 +77,6 @@ export function SplitCard({ split, onPress }: SplitCardProps) {
           >
             {split.name}
           </Text>
-          <Text
-            style={[styles.summary, { color: palette.inkMuted }]}
-            maxFontSizeMultiplier={1.4}
-            numberOfLines={2}
-          >
-            {summary}
-          </Text>
         </View>
 
         <View
@@ -110,10 +102,19 @@ export function SplitCard({ split, onPress }: SplitCardProps) {
           },
         ]}
       >
-        {WEEKDAYS.map((weekday) => {
+        {WEEKDAYS.map((weekday, index) => {
           const training = isTrainingDay(split.days[weekday]);
           return (
-            <View key={weekday} style={styles.dayCell}>
+            <View
+              key={weekday}
+              style={[
+                styles.dayRow,
+                {
+                  borderTopColor: palette.ruleSoft,
+                  borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+                },
+              ]}
+            >
               <Text
                 style={[
                   styles.dayLabel,
@@ -121,17 +122,17 @@ export function SplitCard({ split, onPress }: SplitCardProps) {
                 ]}
                 maxFontSizeMultiplier={1.3}
               >
-                {WEEKDAY_SHORT_LABELS[weekday]}
+                {formatWeekdayLabel(weekday)}
               </Text>
-              <View
+              <Text
                 style={[
-                  styles.dot,
-                  {
-                    borderColor: training ? palette.ink : palette.rule,
-                    backgroundColor: training ? palette.ink : "transparent",
-                  },
+                  styles.dayText,
+                  { color: training ? palette.ink : palette.inkSubtle },
                 ]}
-              />
+                maxFontSizeMultiplier={1.3}
+              >
+                {formatSplitLabel(split.days[weekday])}
+              </Text>
             </View>
           );
         })}
@@ -209,12 +210,6 @@ const styles = StyleSheet.create({
     lineHeight: 27,
     marginTop: 2,
   },
-  summary: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 14,
-    lineHeight: 19,
-    marginTop: 2,
-  },
   chevron: {
     width: 40,
     height: 40,
@@ -224,30 +219,30 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   weekStrip: {
-    flexDirection: "row",
-    alignItems: "center",
     borderWidth: 1,
     borderRadius: radius.md,
-    paddingHorizontal: space.sm,
-    paddingVertical: 10,
+    paddingHorizontal: space.md,
   },
-  dayCell: {
-    flex: 1,
+  dayRow: {
+    flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    justifyContent: "space-between",
+    gap: space.md,
+    paddingVertical: space.sm,
   },
   dayLabel: {
     fontFamily: fonts.monoMedium,
-    fontSize: 9,
+    fontSize: 9.5,
     letterSpacing: 0.8,
-    lineHeight: 12,
+    lineHeight: 14,
     textTransform: "uppercase",
   },
-  dot: {
-    width: 9,
-    height: 9,
-    borderRadius: radius.pill,
-    borderWidth: 1.5,
+  dayText: {
+    flex: 1,
+    fontFamily: fonts.bodyMedium,
+    fontSize: 13,
+    lineHeight: 17,
+    textAlign: "right",
   },
   metaRow: {
     flexDirection: "row",

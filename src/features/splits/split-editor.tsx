@@ -66,6 +66,7 @@ export function SplitEditor({
   const [name, setName] = useState(split.name);
   const [days, setDays] = useState<SplitDays>(() => cloneSplitDays(split.days));
   const [active, setActive] = useState(split.isActive);
+  const [editing, setEditing] = useState(false);
   const [errors, setErrors] = useState<SplitFormErrors>({});
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
@@ -115,6 +116,26 @@ export function SplitEditor({
     clearMessages();
   };
 
+  const handleEdit = () => {
+    setErrors({});
+    clearMessages();
+    setEditing(true);
+  };
+
+  const handleCancel = () => {
+    if (saving) {
+      return;
+    }
+
+    setName(baseline.name);
+    setDays(cloneSplitDays(baseline.days));
+    setActive(baseline.isActive);
+    setErrors({});
+    setFormMessage(null);
+    setSavedMessage(null);
+    setEditing(false);
+  };
+
   const handleSave = async () => {
     if (saveDisabled) {
       return;
@@ -159,6 +180,7 @@ export function SplitEditor({
       });
       setActive(updated.isActive);
       setSavedMessage("Changes saved.");
+      setEditing(false);
       setSaving(false);
     } catch (error) {
       const failure = getSplitSaveFailure(error);
@@ -217,7 +239,37 @@ export function SplitEditor({
             Split details
           </Text>
 
-          {split.isActive ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={editing ? "Cancel editing" : "Edit split"}
+            accessibilityState={{ disabled: saving }}
+            disabled={saving}
+            onPress={editing ? handleCancel : handleEdit}
+            hitSlop={4}
+            style={({ pressed }) => [
+              styles.topBarAction,
+              Platform.OS === "web" ? styles.pointer : null,
+              {
+                backgroundColor: palette.card,
+                borderColor: palette.cardBorder,
+                opacity: saving ? 0.4 : pressed ? 0.62 : 1,
+              },
+            ]}
+          >
+            <Feather
+              name={editing ? "x" : "edit-2"}
+              size={13}
+              color={palette.ink}
+            />
+            <Text
+              style={[styles.topBarActionLabel, { color: palette.ink }]}
+              maxFontSizeMultiplier={1.4}
+            >
+              {editing ? "Cancel" : "Edit"}
+            </Text>
+          </Pressable>
+
+          {(editing ? active : split.isActive) ? (
             <View style={[styles.badge, { backgroundColor: palette.ink }]}>
               <Text
                 style={[styles.badgeLabel, { color: palette.bg }]}
@@ -299,7 +351,7 @@ export function SplitEditor({
               placeholder="Push Pull Legs"
               maxLength={60}
               autoCapitalize="words"
-              editable={!saving}
+              editable={editing && !saving}
             />
           </View>
 
@@ -336,7 +388,7 @@ export function SplitEditor({
                 onChange={handleActiveChange}
                 accessibilityLabel="Active split"
                 accessibilityHint="Activating this split deactivates any other active split"
-                disabled={saving}
+                disabled={!editing || saving}
               />
             </View>
           </View>
@@ -369,7 +421,7 @@ export function SplitEditor({
             <SplitDayFields
               values={days}
               errors={errors}
-              disabled={saving}
+              disabled={!editing || saving}
               onChange={handleDayChange}
             />
           </View>
@@ -380,35 +432,37 @@ export function SplitEditor({
             <Notice tone="info" message={savedMessage} />
           ) : null}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={saving ? "Saving changes" : "Save changes"}
-            accessibilityState={{ disabled: saveDisabled, busy: saving }}
-            disabled={saveDisabled}
-            onPress={() => void handleSave()}
-            style={({ pressed }) => [
-              styles.saveButton,
-              Platform.OS === "web" ? styles.pointer : null,
-              {
-                backgroundColor: palette.ink,
-                shadowColor: palette.shadow,
-                opacity: saveDisabled ? 0.38 : pressed ? 0.8 : 1,
-                transform: [{ scale: pressed && !saveDisabled ? 0.985 : 1 }],
-              },
-            ]}
-          >
-            {saving ? (
-              <ActivityIndicator size="small" color={palette.bg} />
-            ) : (
-              <Feather name="check" size={18} color={palette.bg} />
-            )}
-            <Text
-              style={[styles.saveLabel, { color: palette.bg }]}
-              maxFontSizeMultiplier={1.4}
+          {editing ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={saving ? "Saving changes" : "Save changes"}
+              accessibilityState={{ disabled: saveDisabled, busy: saving }}
+              disabled={saveDisabled}
+              onPress={() => void handleSave()}
+              style={({ pressed }) => [
+                styles.saveButton,
+                Platform.OS === "web" ? styles.pointer : null,
+                {
+                  backgroundColor: palette.ink,
+                  shadowColor: palette.shadow,
+                  opacity: saveDisabled ? 0.38 : pressed ? 0.8 : 1,
+                  transform: [{ scale: pressed && !saveDisabled ? 0.985 : 1 }],
+                },
+              ]}
             >
-              {saving ? "Saving…" : "Save changes"}
-            </Text>
-          </Pressable>
+              {saving ? (
+                <ActivityIndicator size="small" color={palette.bg} />
+              ) : (
+                <Feather name="check" size={18} color={palette.bg} />
+              )}
+              <Text
+                style={[styles.saveLabel, { color: palette.bg }]}
+                maxFontSizeMultiplier={1.4}
+              >
+                {saving ? "Saving…" : "Save changes"}
+              </Text>
+            </Pressable>
+          ) : null}
 
           <Pressable
             accessibilityRole="button"
@@ -469,6 +523,22 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1.4,
     lineHeight: 16,
+    textTransform: "uppercase",
+  },
+  topBarAction: {
+    minHeight: 36,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.xs,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+  },
+  topBarActionLabel: {
+    fontFamily: fonts.monoMedium,
+    fontSize: 10,
+    letterSpacing: 1.1,
+    lineHeight: 14,
     textTransform: "uppercase",
   },
   badge: {
