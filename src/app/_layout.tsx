@@ -10,6 +10,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import "../../global.css";
 import { BootScreen } from "@/components/boot-screen";
 import { AuthProvider, useAuth } from "@/features/auth/auth-provider";
 import { WeightUnitProvider } from "@/features/preferences/weight-unit-provider";

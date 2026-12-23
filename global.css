@@ -1,0 +1,11 @@
+:root {
+  --focus-color: #131112;
+}
+
+[role="button"]:focus-visible,
+[role="link"]:focus-visible,
+[role="switch"]:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--focus-color) !important;
+  outline-offset: 3px !important;
+}
