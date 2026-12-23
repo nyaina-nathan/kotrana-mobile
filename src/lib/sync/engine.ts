@@ -15,7 +15,6 @@ import {
   updateSyncState,
 } from "@/lib/sync/sync-state";
 import type {
-  SyncBuiltinExercise,
   SyncPullChange,
   SyncPushChange,
   SyncResponse,
@@ -58,7 +57,6 @@ export async function countPendingChanges(): Promise<number> {
   return withDatabase(async (db) => {
     const row = await db.getFirstAsync<{ count: number }>(
       `SELECT
-        (SELECT COUNT(*) FROM exercises WHERE dirty = 1 AND is_custom = 1) +
         (SELECT COUNT(*) FROM splits WHERE dirty = 1) +
         (SELECT COUNT(*) FROM workouts WHERE dirty = 1) +
         (SELECT COUNT(*) FROM sets WHERE dirty = 1) +
@@ -66,24 +64,6 @@ export async function countPendingChanges(): Promise<number> {
     );
     return row?.count ?? 0;
   });
-}
-
-function exerciseChange(row: ExerciseRow): SyncPushChange | null {
-  if (row.is_custom === 0) {
-    return null;
-  }
-  if (row.archived_at !== null) {
-    return { entity: "exercise", id: row.id, op: "delete", data: null };
-  }
-  return {
-    entity: "exercise",
-    id: row.id,
-    op: "upsert",
-    data: {
-      name: row.name,
-      trackingType: row.tracking_type,
-    },
-  };
 }
 
 function splitChange(row: SplitRow): SyncPushChange {
@@ -156,16 +136,6 @@ function bodyWeightChange(row: BodyWeightRow): SyncPushChange {
 async function collectDirtyChanges(): Promise<Pushable[]> {
   return withDatabase(async (db) => {
     const result: Pushable[] = [];
-
-    const exercises = await db.getAllAsync<ExerciseRow>(
-      "SELECT * FROM exercises WHERE dirty = 1 AND is_custom = 1 ORDER BY updated_at ASC, id ASC",
-    );
-    for (const row of exercises) {
-      const change = exerciseChange(row);
-      if (change) {
-        result.push({ key: changeKey(change.entity, change.id), change });
-      }
-    }
 
     const splits = await db.getAllAsync<SplitRow>(
       "SELECT * FROM splits WHERE dirty = 1 ORDER BY updated_at ASC, id ASC",
@@ -561,48 +531,6 @@ async function applyBodyWeightChange(
   );
 }
 
-async function applyBuiltinExercises(
-  db: SQLiteDatabase,
-  builtins: SyncBuiltinExercise[],
-): Promise<void> {
-  for (const exercise of builtins) {
-    if (
-      !exercise ||
-      typeof exercise.id !== "string" ||
-      typeof exercise.name !== "string" ||
-      (exercise.trackingType !== "reps" &&
-        exercise.trackingType !== "duration")
-    ) {
-      continue;
-    }
-    const existing = await db.getFirstAsync<ExerciseRow>(
-      "SELECT * FROM exercises WHERE id = ?",
-      exercise.id,
-    );
-    // Never clobber an unexpected local row that is still waiting to sync.
-    if (existing && existing.dirty === 1) {
-      continue;
-    }
-    await db.runAsync(
-      `INSERT INTO exercises
-        (id, name, tracking_type, is_custom, archived_at, updated_at, dirty, synced, rejected)
-       VALUES (?, ?, ?, 0, NULL, ?, 0, 1, 0)
-       ON CONFLICT(id) DO UPDATE SET
-         name = excluded.name,
-         tracking_type = excluded.tracking_type,
-         is_custom = 0,
-         archived_at = NULL,
-         dirty = 0,
-         synced = 1,
-         rejected = 0`,
-      exercise.id,
-      exercise.name,
-      exercise.trackingType,
-      nowIso(),
-    );
-  }
-}
-
 async function finalizeAcceptedRow(
   db: SQLiteDatabase,
   entity: string,
@@ -686,10 +614,6 @@ async function applySyncResponse(
   rejectedKeys: Set<string>,
 ): Promise<void> {
   await withTransaction(async (db) => {
-    if (Array.isArray(response.builtinExercises)) {
-      await applyBuiltinExercises(db, response.builtinExercises);
-    }
-
     const changes = [...response.changes].sort((a, b) => a.seq - b.seq);
     for (const change of changes) {
       const key = changeKey(change.entity, change.id);

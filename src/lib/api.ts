@@ -48,9 +48,13 @@ export type TrackingType = "reps" | "duration";
 
 export type Exercise = {
   id: string;
+  libraryExerciseId: string;
   name: string;
   trackingType: TrackingType;
-  isCustom: boolean;
+  imageUrl: string | null;
+  primaryMuscles: string[];
+  equipment: string | null;
+  level: string | null;
 };
 
 export type ExerciseListResponse = {
@@ -58,12 +62,11 @@ export type ExerciseListResponse = {
 };
 
 export type CreateExerciseInput = {
-  name: string;
-  trackingType: TrackingType;
+  libraryExerciseId: string;
 };
 
 export type UpdateExerciseInput = {
-  name: string;
+  trackingType: TrackingType;
 };
 
 export type ActivityDay = {

@@ -21,9 +21,6 @@ export const dataStore: DataStore = {
   deleteSplit: splitsDb.deleteSplit,
 
   listExercises: exercisesDb.listExercises,
-  createExercise: exercisesDb.createExercise,
-  updateExercise: exercisesDb.updateExercise,
-  deleteExercise: exercisesDb.deleteExercise,
 
   listWorkouts: workoutsDb.listWorkouts,
   getWorkout: workoutsDb.getWorkout,

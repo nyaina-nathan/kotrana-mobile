@@ -6,10 +6,8 @@ import {
   ApiError,
   addWorkoutSet,
   createBodyWeight,
-  createExercise,
   createSplit,
   createWorkout,
-  deleteExercise,
   deleteSplit,
   deleteWorkout,
   deleteWorkoutSet,
@@ -20,7 +18,6 @@ import {
   getSplits,
   getWorkout,
   listWorkouts,
-  updateExercise,
   updateSplit,
   updateWorkout,
   updateWorkoutSet,
@@ -137,15 +134,6 @@ export const dataStore: DataStore = {
 
   listExercises() {
     return getExercises();
-  },
-  createExercise(input) {
-    return notifyAfter(createExercise(input));
-  },
-  updateExercise(id, input) {
-    return notifyAfter(updateExercise(id, input));
-  },
-  deleteExercise(id) {
-    return notifyAfter(deleteExercise(id));
   },
 
   listWorkouts(params) {

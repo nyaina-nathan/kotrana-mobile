@@ -12,7 +12,7 @@ type FeatherName = ComponentProps<typeof Feather>["name"];
 const TAB_META: Record<string, { label: string; icon: FeatherName }> = {
   index: { label: "Home", icon: "home" },
   workouts: { label: "Workouts", icon: "activity" },
-  exercises: { label: "Exercises", icon: "list" },
+  library: { label: "Library", icon: "book-open" },
   splits: { label: "Splits", icon: "calendar" },
 };
 

@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
-const DATABASE_VERSION = 3;
+const DATABASE_VERSION = 4;
 
 const MIGRATION_1 = `
 CREATE TABLE IF NOT EXISTS splits (
@@ -87,6 +87,16 @@ CREATE INDEX IF NOT EXISTS body_weights_measured_idx
   ON body_weights (measured_on DESC, created_at DESC, id DESC);
 `;
 
+const MIGRATION_4 = `
+DELETE FROM exercises;
+DELETE FROM sets;
+DELETE FROM workouts;
+DELETE FROM active_workout;
+DELETE FROM sync_meta;
+DELETE FROM splits;
+DELETE FROM body_weights;
+`;
+
 async function hasSetWeightUnitColumn(db: SQLiteDatabase): Promise<boolean> {
   const columns = await db.getAllAsync<{ name: string }>(
     "PRAGMA table_info(sets)",
@@ -129,6 +139,14 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
       await db.execAsync("PRAGMA user_version = 3");
     });
     version = 3;
+  }
+
+  if (version < 4) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(MIGRATION_4);
+      await db.execAsync("PRAGMA user_version = 4");
+    });
+    version = 4;
   }
 
   // Repair schema/version drift (for example a dev reload that set the version

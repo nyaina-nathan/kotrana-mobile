@@ -34,12 +34,6 @@ export type SyncRequest = {
   changes: SyncPushChange[];
 };
 
-export type SyncBuiltinExercise = {
-  id: string;
-  name: string;
-  trackingType: "reps" | "duration";
-};
-
 export type SyncAcceptedChange = {
   entity: SyncEntity;
   id: string;
@@ -51,5 +45,4 @@ export type SyncResponse = {
   rejected: SyncRejectedChange[];
   accepted?: SyncAcceptedChange[];
   hasMore: boolean;
-  builtinExercises?: SyncBuiltinExercise[];
 };

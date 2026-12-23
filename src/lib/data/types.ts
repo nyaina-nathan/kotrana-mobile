@@ -2,7 +2,6 @@ import type {
   ActivityDay,
   BodyWeightEntry,
   CreateBodyWeightInput,
-  CreateExerciseInput,
   CreateSetInput,
   CreateSplitInput,
   CreateWorkoutInput,
@@ -13,7 +12,6 @@ import type {
   PaginatedWorkouts,
   Split,
   TrackingType,
-  UpdateExerciseInput,
   UpdateSetInput,
   UpdateSplitInput,
   UpdateWorkoutInput,
@@ -53,9 +51,6 @@ export interface DataStore {
   deleteSplit(id: string): Promise<void>;
 
   listExercises(): Promise<Exercise[]>;
-  createExercise(input: CreateExerciseInput): Promise<Exercise>;
-  updateExercise(id: string, input: UpdateExerciseInput): Promise<Exercise>;
-  deleteExercise(id: string): Promise<void>;
 
   listWorkouts(params: ListWorkoutsParams): Promise<PaginatedWorkouts>;
   getWorkout(id: string): Promise<WorkoutDetail | null>;

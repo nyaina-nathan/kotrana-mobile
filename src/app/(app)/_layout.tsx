@@ -30,6 +30,14 @@ export default function AppLayout() {
           name="workouts/[workoutId]"
           options={{ animation: "slide_from_right" }}
         />
+        <Stack.Screen
+          name="exercise/[exerciseId]"
+          options={{ animation: "slide_from_right" }}
+        />
+        <Stack.Screen
+          name="my-exercises"
+          options={{ animation: "slide_from_right" }}
+        />
       </Stack>
       </ActiveWorkoutProvider>
     </SyncProvider>
