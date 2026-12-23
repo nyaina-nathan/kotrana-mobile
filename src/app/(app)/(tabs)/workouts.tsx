@@ -25,8 +25,7 @@ import {
   hasWorkoutDateRange,
   type WorkoutDateRange,
 } from "@/features/workouts/workout-date-range";
-import { WorkoutExercisePicker } from "@/features/workouts/workout-exercise-picker";
-import type { Exercise, WorkoutListItem } from "@/lib/api";
+import type { WorkoutListItem } from "@/lib/api";
 import { useTheme } from "@/theme/theme-provider";
 import { fonts, radius, space } from "@/theme/tokens";
 
@@ -283,7 +282,7 @@ export default function WorkoutsScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const router = useRouter();
-  const { activeWorkout, hydrating, startWorkout } = useActiveWorkout();
+  const { activeWorkout } = useActiveWorkout();
   const [dateRange, setDateRange] = useState<WorkoutDateRange | null>(null);
   const {
     workouts,
@@ -297,8 +296,6 @@ export default function WorkoutsScreen() {
     loadMoreError,
     hasMore,
   } = useWorkouts(dateRange);
-
-  const [pickerOpen, setPickerOpen] = useState(false);
 
   const wide = width >= 900;
   const gutter = wide ? 48 : 20;
@@ -327,23 +324,6 @@ export default function WorkoutsScreen() {
     router.push("/workouts/active");
   }, [router]);
 
-  const handleStartConfirm = useCallback(
-    async (exercises: Exercise[]) => {
-      await startWorkout(exercises);
-      setPickerOpen(false);
-      router.push("/workouts/active");
-    },
-    [router, startWorkout],
-  );
-
-  const handlePrimaryPress = () => {
-    if (hasActive) {
-      openActive();
-    } else if (!hydrating) {
-      setPickerOpen(true);
-    }
-  };
-
   return (
     <View style={[styles.root, { backgroundColor: palette.bg }]}>
       <FlatList
@@ -358,71 +338,26 @@ export default function WorkoutsScreen() {
             <AppTopBar />
 
             <View style={styles.hero}>
-              <View style={styles.titleRow}>
-                <View style={styles.titleBlock}>
-                  <Text
-                    style={[styles.eyebrow, { color: palette.inkMuted }]}
-                    maxFontSizeMultiplier={1.4}
-                  >
-                    02 / Workouts
-                  </Text>
-                  <Text
-                    accessibilityRole="header"
-                    style={[
-                      styles.title,
-                      {
-                        color: palette.ink,
-                        fontSize: titleSize,
-                        lineHeight: Math.round(titleSize * 1.02),
-                      },
-                    ]}
-                    maxFontSizeMultiplier={1.4}
-                  >
-                    Workouts
-                  </Text>
-                </View>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    hasActive
-                      ? "Resume workout"
-                      : hydrating
-                        ? "Loading active workout"
-                        : "Start a new workout"
-                  }
-                  accessibilityState={{ disabled: hydrating && !hasActive }}
-                  disabled={hydrating && !hasActive}
-                  onPress={handlePrimaryPress}
-                  style={({ pressed }) => [
-                    styles.createButton,
-                    Platform.OS === "web" ? styles.pointer : null,
-                    {
-                      backgroundColor: palette.ink,
-                      shadowColor: palette.shadow,
-                      opacity:
-                        hydrating && !hasActive
-                          ? 0.42
-                          : pressed
-                            ? 0.8
-                            : 1,
-                      transform: [{ scale: pressed ? 0.97 : 1 }],
-                    },
-                  ]}
-                >
-                  <Feather
-                    name={hasActive ? "play" : "plus"}
-                    size={19}
-                    color={palette.bg}
-                  />
-                  <Text
-                    style={[styles.createLabel, { color: palette.bg }]}
-                    maxFontSizeMultiplier={1.4}
-                  >
-                    {hasActive ? "Resume" : "Start workout"}
-                  </Text>
-                </Pressable>
-              </View>
+              <Text
+                style={[styles.eyebrow, { color: palette.inkMuted }]}
+                maxFontSizeMultiplier={1.4}
+              >
+                02 / Workouts
+              </Text>
+              <Text
+                accessibilityRole="header"
+                style={[
+                  styles.title,
+                  {
+                    color: palette.ink,
+                    fontSize: titleSize,
+                    lineHeight: Math.round(titleSize * 1.02),
+                  },
+                ]}
+                maxFontSizeMultiplier={1.4}
+              >
+                Workouts
+              </Text>
             </View>
 
             <View style={styles.filterBar}>
@@ -491,15 +426,6 @@ export default function WorkoutsScreen() {
           />
         }
       />
-
-      {pickerOpen ? (
-        <WorkoutExercisePicker
-          key="start-workout"
-          mode="start"
-          onClose={() => setPickerOpen(false)}
-          onConfirm={handleStartConfirm}
-        />
-      ) : null}
     </View>
   );
 }
@@ -518,16 +444,6 @@ const styles = StyleSheet.create({
     marginTop: space.xxl,
     marginBottom: space.xl,
   },
-  titleRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
-    gap: space.lg,
-  },
-  titleBlock: {
-    flexShrink: 1,
-  },
   eyebrow: {
     fontFamily: fonts.monoMedium,
     fontSize: 11,
@@ -539,25 +455,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.display,
     letterSpacing: -1.2,
     marginTop: space.xs,
-  },
-  createButton: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space.sm,
-    paddingHorizontal: space.xl,
-    borderRadius: radius.pill,
-    shadowOpacity: 0.16,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 2,
-  },
-  createLabel: {
-    fontFamily: fonts.displaySemi,
-    fontSize: 15,
-    letterSpacing: 0.1,
-    lineHeight: 20,
   },
   filterBar: {
     marginBottom: space.lg,
