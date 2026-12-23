@@ -75,6 +75,22 @@ export type ActivityResponse = {
   data: ActivityDay[];
 };
 
+export type BodyWeightEntry = {
+  id: string;
+  weightKg: number;
+  measuredOn: string;
+  createdAt: string;
+};
+
+export type BodyWeightListResponse = {
+  data: BodyWeightEntry[];
+};
+
+export type CreateBodyWeightInput = {
+  weightKg: number;
+  measuredOn?: string;
+};
+
 export type Workout = {
   id: string;
   performedAt: string;
@@ -396,6 +412,20 @@ export async function getActivity(
   const query = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
   const response = await apiRequest<ActivityResponse>(`/activity?${query}`);
   return response.data;
+}
+
+export async function getBodyWeights(): Promise<BodyWeightEntry[]> {
+  const response = await apiRequest<BodyWeightListResponse>("/body-weights");
+  return response.data;
+}
+
+export function createBodyWeight(
+  input: CreateBodyWeightInput,
+): Promise<BodyWeightEntry> {
+  return apiRequest<BodyWeightEntry>("/body-weights", {
+    method: "POST",
+    body: input,
+  });
 }
 
 export function createWorkout(input: CreateWorkoutInput): Promise<Workout> {

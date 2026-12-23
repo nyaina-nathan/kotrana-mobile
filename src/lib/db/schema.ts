@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 
 const MIGRATION_1 = `
 CREATE TABLE IF NOT EXISTS splits (
@@ -73,6 +73,20 @@ const MIGRATION_2 = `
 ALTER TABLE sets ADD COLUMN weight_unit TEXT NOT NULL DEFAULT 'kg';
 `;
 
+const MIGRATION_3 = `
+CREATE TABLE IF NOT EXISTS body_weights (
+  id TEXT PRIMARY KEY NOT NULL,
+  weight_kg REAL NOT NULL,
+  measured_on TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  dirty INTEGER NOT NULL DEFAULT 0,
+  synced INTEGER NOT NULL DEFAULT 0,
+  rejected INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS body_weights_measured_idx
+  ON body_weights (measured_on DESC, created_at DESC, id DESC);
+`;
+
 async function hasSetWeightUnitColumn(db: SQLiteDatabase): Promise<boolean> {
   const columns = await db.getAllAsync<{ name: string }>(
     "PRAGMA table_info(sets)",
@@ -109,6 +123,14 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     version = 2;
   }
 
+  if (version < 3) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(MIGRATION_3);
+      await db.execAsync("PRAGMA user_version = 3");
+    });
+    version = 3;
+  }
+
   // Repair schema/version drift (for example a dev reload that set the version
   // before the column migration ran, or vice versa).
   const columns = await db.getAllAsync<{ name: string }>(
@@ -118,6 +140,7 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     await db.execAsync(MIGRATION_1);
   }
   await ensureSetWeightUnitColumn(db);
+  await db.execAsync(MIGRATION_3);
 
   if (version !== DATABASE_VERSION) {
     await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

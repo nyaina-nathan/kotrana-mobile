@@ -1,4 +1,9 @@
-export type SyncEntity = "exercise" | "split" | "workout" | "set";
+export type SyncEntity =
+  | "exercise"
+  | "split"
+  | "workout"
+  | "set"
+  | "bodyWeight";
 
 export type SyncOperation = "upsert" | "delete";
 

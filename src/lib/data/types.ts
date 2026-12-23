@@ -1,5 +1,7 @@
 import type {
   ActivityDay,
+  BodyWeightEntry,
+  CreateBodyWeightInput,
   CreateExerciseInput,
   CreateSetInput,
   CreateSplitInput,
@@ -70,6 +72,9 @@ export interface DataStore {
   computeFinishResult(workoutId: string): Promise<FinishResult | null>;
 
   getActivity(from: string, to: string): Promise<ActivityDay[]>;
+
+  listBodyWeights(): Promise<BodyWeightEntry[]>;
+  createBodyWeight(input: CreateBodyWeightInput): Promise<BodyWeightEntry>;
 
   loadActiveWorkout(): Promise<ActiveWorkoutSnapshot | null>;
   saveActiveWorkout(state: ActiveWorkoutSnapshot | null): Promise<void>;

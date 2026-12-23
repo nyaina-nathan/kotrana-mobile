@@ -1,4 +1,5 @@
 import { loadActiveWorkout, saveActiveWorkout } from "@/lib/db/active-workout";
+import * as bodyWeightsDb from "@/lib/db/body-weights";
 import { openDatabaseForUser } from "@/lib/db/database";
 import * as exercisesDb from "@/lib/db/exercises";
 import * as splitsDb from "@/lib/db/splits";
@@ -35,6 +36,9 @@ export const dataStore: DataStore = {
   finishWorkout: workoutsDb.finishWorkout,
   computeFinishResult: workoutsDb.computeFinishResult,
   getActivity: workoutsDb.getActivity,
+
+  listBodyWeights: bodyWeightsDb.listBodyWeights,
+  createBodyWeight: bodyWeightsDb.createBodyWeight,
 
   loadActiveWorkout,
   saveActiveWorkout,

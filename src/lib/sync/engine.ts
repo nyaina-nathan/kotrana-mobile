@@ -2,6 +2,7 @@ import type { SQLiteDatabase } from "expo-sqlite";
 
 import { notifyDataChanged } from "@/lib/data/data-version";
 import { ApiError, NetworkError, type TrackingType } from "@/lib/api";
+import type { BodyWeightRow } from "@/lib/db/body-weights";
 import { withDatabase, withTransaction } from "@/lib/db/database";
 import type { ExerciseRow } from "@/lib/db/exercises";
 import type { SplitRow } from "@/lib/db/splits";
@@ -60,7 +61,8 @@ export async function countPendingChanges(): Promise<number> {
         (SELECT COUNT(*) FROM exercises WHERE dirty = 1 AND is_custom = 1) +
         (SELECT COUNT(*) FROM splits WHERE dirty = 1) +
         (SELECT COUNT(*) FROM workouts WHERE dirty = 1) +
-        (SELECT COUNT(*) FROM sets WHERE dirty = 1) AS count`,
+        (SELECT COUNT(*) FROM sets WHERE dirty = 1) +
+        (SELECT COUNT(*) FROM body_weights WHERE dirty = 1) AS count`,
     );
     return row?.count ?? 0;
   });
@@ -138,6 +140,19 @@ function setChange(row: SetRow): SyncPushChange {
   };
 }
 
+function bodyWeightChange(row: BodyWeightRow): SyncPushChange {
+  return {
+    entity: "bodyWeight",
+    id: row.id,
+    op: "upsert",
+    data: {
+      weightKg: row.weight_kg,
+      measuredOn: row.measured_on,
+      createdAt: row.created_at,
+    },
+  };
+}
+
 async function collectDirtyChanges(): Promise<Pushable[]> {
   return withDatabase(async (db) => {
     const result: Pushable[] = [];
@@ -173,6 +188,14 @@ async function collectDirtyChanges(): Promise<Pushable[]> {
     );
     for (const row of sets) {
       const change = setChange(row);
+      result.push({ key: changeKey(change.entity, change.id), change });
+    }
+
+    const bodyWeights = await db.getAllAsync<BodyWeightRow>(
+      "SELECT * FROM body_weights WHERE dirty = 1 ORDER BY created_at ASC, id ASC",
+    );
+    for (const row of bodyWeights) {
+      const change = bodyWeightChange(row);
       result.push({ key: changeKey(change.entity, change.id), change });
     }
 
@@ -485,6 +508,59 @@ async function applySetChange(
   );
 }
 
+async function applyBodyWeightChange(
+  db: SQLiteDatabase,
+  change: SyncPullChange,
+  acceptedPush: boolean,
+): Promise<void> {
+  if (change.op !== "upsert") {
+    return;
+  }
+  const existing = await db.getFirstAsync<BodyWeightRow>(
+    "SELECT * FROM body_weights WHERE id = ?",
+    change.id,
+  );
+  if (existing && existing.dirty === 1 && !acceptedPush) {
+    return;
+  }
+
+  const data = change.data;
+  if (!data) {
+    return;
+  }
+  const weightKg = asNumber(data.weightKg);
+  const measuredOn = asString(data.measuredOn);
+  if (
+    weightKg === null ||
+    weightKg <= 0 ||
+    !measuredOn ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(measuredOn)
+  ) {
+    return;
+  }
+  const createdAt =
+    typeof data.createdAt === "string"
+      ? normalizeIso(data.createdAt)
+      : (existing?.created_at ?? nowIso());
+
+  await db.runAsync(
+    `INSERT INTO body_weights
+      (id, weight_kg, measured_on, created_at, dirty, synced, rejected)
+     VALUES (?, ?, ?, ?, 0, 1, 0)
+     ON CONFLICT(id) DO UPDATE SET
+       weight_kg = excluded.weight_kg,
+       measured_on = excluded.measured_on,
+       created_at = excluded.created_at,
+       dirty = 0,
+       synced = 1,
+       rejected = 0`,
+    change.id,
+    Math.round(weightKg * 1000) / 1000,
+    measuredOn,
+    createdAt,
+  );
+}
+
 async function applyBuiltinExercises(
   db: SQLiteDatabase,
   builtins: SyncBuiltinExercise[],
@@ -593,6 +669,13 @@ async function finalizeAcceptedRow(
         id,
       );
     }
+    return;
+  }
+  if (entity === "bodyWeight") {
+    await db.runAsync(
+      "UPDATE body_weights SET dirty = 0, synced = 1, rejected = 0 WHERE id = ? AND dirty = 1",
+      id,
+    );
   }
 }
 
@@ -624,6 +707,9 @@ async function applySyncResponse(
         case "set":
           await applySetChange(db, change, acceptedPush);
           break;
+        case "bodyWeight":
+          await applyBodyWeightChange(db, change, acceptedPush);
+          break;
       }
     }
 
@@ -635,7 +721,9 @@ async function applySyncResponse(
             ? "splits"
             : rejected.entity === "workout"
               ? "workouts"
-              : "sets";
+              : rejected.entity === "bodyWeight"
+                ? "body_weights"
+                : "sets";
       await db.runAsync(
         `UPDATE ${table} SET dirty = 0, rejected = 1 WHERE id = ?`,
         rejected.id,

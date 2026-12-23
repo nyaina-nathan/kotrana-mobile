@@ -5,6 +5,7 @@ import type { ActiveWorkoutSnapshot, DataStore } from "@/lib/data/types";
 import {
   ApiError,
   addWorkoutSet,
+  createBodyWeight,
   createExercise,
   createSplit,
   createWorkout,
@@ -14,6 +15,7 @@ import {
   deleteWorkoutSet,
   finishWorkout,
   getActivity,
+  getBodyWeights,
   getExercises,
   getSplits,
   getWorkout,
@@ -193,6 +195,13 @@ export const dataStore: DataStore = {
 
   getActivity(from, to) {
     return getActivity(from, to);
+  },
+
+  listBodyWeights() {
+    return getBodyWeights();
+  },
+  createBodyWeight(input) {
+    return notifyAfter(createBodyWeight(input));
   },
 
   async loadActiveWorkout() {
