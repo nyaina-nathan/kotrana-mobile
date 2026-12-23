@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { AppDialog, DialogButton } from "@/components/app-dialog";
 import { Notice } from "@/components/notice";
-import { getSplitSummary } from "@/features/splits/days";
 import { getSplitDeleteFailure } from "@/features/splits/validation";
 import type { Split } from "@/lib/api";
 import { useTheme } from "@/theme/theme-provider";
@@ -28,7 +27,7 @@ export function DeleteSplitDialog({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const summary = split ? getSplitSummary(split.days) : "";
+  const label = split ? split.name : "";
 
   const handleClose = () => {
     if (!submitting) {
@@ -71,7 +70,7 @@ export function DeleteSplitDialog({
         maxFontSizeMultiplier={1.5}
       >
         Delete the{" "}
-        <Text style={[styles.name, { color: palette.ink }]}>{summary}</Text>{" "}
+        <Text style={[styles.name, { color: palette.ink }]}>{label}</Text>{" "}
         split? It will be removed from your library.
         {split?.isActive
           ? " Home will have no active split until you activate another."

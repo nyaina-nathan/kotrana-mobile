@@ -21,6 +21,7 @@ export type SplitDays = Record<Weekday, string>;
 
 export type Split = {
   id: string;
+  name: string;
   days: SplitDays;
   isActive: boolean;
   createdAt: string;
@@ -32,11 +33,13 @@ export type SplitListResponse = {
 };
 
 export type CreateSplitInput = {
+  name: string;
   days: SplitDays;
   isActive?: boolean;
 };
 
 export type UpdateSplitInput = {
+  name?: string;
   days?: SplitDays;
   isActive?: boolean;
 };

@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { AppDialog, DialogButton } from "@/components/app-dialog";
 import { AppSwitch } from "@/components/app-switch";
 import { Notice } from "@/components/notice";
+import { TextField } from "@/components/text-field";
 import {
   createDefaultSplitDays,
   formatWeekdayLabel,
@@ -11,10 +12,11 @@ import {
 import { SplitDayFields } from "@/features/splits/split-day-fields";
 import {
   getSplitSaveFailure,
-  hasSplitDayErrors,
+  hasSplitErrors,
   trimSplitDays,
   validateSplitDays,
-  type SplitDayErrors,
+  validateSplitName,
+  type SplitFormErrors,
 } from "@/features/splits/validation";
 import type {
   CreateSplitInput,
@@ -37,15 +39,26 @@ export function SplitCreateModal({
 }: SplitCreateModalProps) {
   const { palette } = useTheme();
 
+  const [name, setName] = useState("");
   const [days, setDays] = useState<SplitDays>(() => createDefaultSplitDays());
   const [active, setActive] = useState(false);
-  const [errors, setErrors] = useState<SplitDayErrors>({});
+  const [errors, setErrors] = useState<SplitFormErrors>({});
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const handleClose = () => {
     if (!submitting) {
       onClose();
+    }
+  };
+
+  const handleNameChange = (value: string) => {
+    setName(value);
+    if (errors.name) {
+      setErrors((current) => ({ ...current, name: undefined }));
+    }
+    if (formMessage) {
+      setFormMessage(null);
     }
   };
 
@@ -64,14 +77,21 @@ export function SplitCreateModal({
       return;
     }
 
-    const nextErrors = validateSplitDays(days);
-    if (hasSplitDayErrors(nextErrors)) {
+    const nextErrors: SplitFormErrors = validateSplitDays(days);
+    const nameError = validateSplitName(name);
+    if (nameError) {
+      nextErrors.name = nameError;
+    }
+    if (hasSplitErrors(nextErrors)) {
       setErrors(nextErrors);
-      const firstInvalid = Object.keys(nextErrors)[0];
+      const firstInvalid = Object.keys(nextErrors).find(
+        (key) => key !== "name" && nextErrors[key as Weekday],
+      );
       setFormMessage(
-        firstInvalid
-          ? `Enter a label for ${formatWeekdayLabel(firstInvalid as Weekday)}.`
-          : "Enter a label for every day. Use Rest for rest days.",
+        nameError ??
+          (firstInvalid
+            ? `Enter a label for ${formatWeekdayLabel(firstInvalid as Weekday)}.`
+            : "Enter a label for every day. Use Rest for rest days."),
       );
       return;
     }
@@ -82,6 +102,7 @@ export function SplitCreateModal({
 
     try {
       await onCreate({
+        name: name.trim(),
         days: trimSplitDays(days),
         isActive: active,
       });
@@ -91,8 +112,8 @@ export function SplitCreateModal({
       setErrors(failure.fields);
       setFormMessage(
         failure.message ??
-          (hasSplitDayErrors(failure.fields)
-            ? "Check the highlighted days and try again."
+          (hasSplitErrors(failure.fields)
+            ? "Check the highlighted fields and try again."
             : "Couldn't create the split. Try again."),
       );
       setSubmitting(false);
@@ -108,6 +129,17 @@ export function SplitCreateModal({
       onRequestClose={handleClose}
     >
       {formMessage ? <Notice tone="error" message={formMessage} /> : null}
+
+      <TextField
+        label="Split name"
+        value={name}
+        error={errors.name}
+        onChangeText={handleNameChange}
+        placeholder="Push Pull Legs"
+        maxLength={60}
+        autoCapitalize="words"
+        editable={!submitting}
+      />
 
       <View
         style={[

@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppSwitch } from "@/components/app-switch";
 import { Notice } from "@/components/notice";
+import { TextField } from "@/components/text-field";
 import {
   WEEKDAYS,
   cloneSplitDays,
@@ -23,10 +24,11 @@ import {
 import { SplitDayFields } from "@/features/splits/split-day-fields";
 import {
   getSplitSaveFailure,
-  hasSplitDayErrors,
+  hasSplitErrors,
   trimSplitDays,
   validateSplitDays,
-  type SplitDayErrors,
+  validateSplitName,
+  type SplitFormErrors,
 } from "@/features/splits/validation";
 import type {
   Split,
@@ -57,12 +59,14 @@ export function SplitEditor({
   const { width } = useWindowDimensions();
 
   const [baseline, setBaseline] = useState(() => ({
+    name: split.name,
     days: cloneSplitDays(split.days),
     isActive: split.isActive,
   }));
+  const [name, setName] = useState(split.name);
   const [days, setDays] = useState<SplitDays>(() => cloneSplitDays(split.days));
   const [active, setActive] = useState(split.isActive);
-  const [errors, setErrors] = useState<SplitDayErrors>({});
+  const [errors, setErrors] = useState<SplitFormErrors>({});
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -73,17 +77,15 @@ export function SplitEditor({
     ? 52
     : Math.min(42, Math.max(34, Math.round(width * 0.105)));
   const summary = getSplitSummary(split.days);
+  const displayName = name.trim() || split.name;
 
   const dirty =
+    name.trim() !== baseline.name.trim() ||
     active !== baseline.isActive ||
     WEEKDAYS.some((weekday) => days[weekday] !== baseline.days[weekday]);
   const saveDisabled = !dirty || saving;
 
-  const handleDayChange = (weekday: Weekday, value: string) => {
-    setDays((current) => ({ ...current, [weekday]: value }));
-    if (errors[weekday]) {
-      setErrors((current) => ({ ...current, [weekday]: undefined }));
-    }
+  const clearMessages = () => {
     if (formMessage) {
       setFormMessage(null);
     }
@@ -92,14 +94,25 @@ export function SplitEditor({
     }
   };
 
+  const handleNameChange = (value: string) => {
+    setName(value);
+    if (errors.name) {
+      setErrors((current) => ({ ...current, name: undefined }));
+    }
+    clearMessages();
+  };
+
+  const handleDayChange = (weekday: Weekday, value: string) => {
+    setDays((current) => ({ ...current, [weekday]: value }));
+    if (errors[weekday]) {
+      setErrors((current) => ({ ...current, [weekday]: undefined }));
+    }
+    clearMessages();
+  };
+
   const handleActiveChange = (value: boolean) => {
     setActive(value);
-    if (formMessage) {
-      setFormMessage(null);
-    }
-    if (savedMessage) {
-      setSavedMessage(null);
-    }
+    clearMessages();
   };
 
   const handleSave = async () => {
@@ -107,14 +120,19 @@ export function SplitEditor({
       return;
     }
 
-    const nextErrors = validateSplitDays(days);
-    if (hasSplitDayErrors(nextErrors)) {
+    const nextErrors: SplitFormErrors = validateSplitDays(days);
+    const nameError = validateSplitName(name);
+    if (nameError) {
+      nextErrors.name = nameError;
+    }
+    if (hasSplitErrors(nextErrors)) {
       setErrors(nextErrors);
       const firstInvalid = WEEKDAYS.find((weekday) => nextErrors[weekday]);
       setFormMessage(
-        firstInvalid
-          ? `Enter a label for ${formatWeekdayLabel(firstInvalid)}.`
-          : "Enter a label for every day. Use Rest for rest days.",
+        nameError ??
+          (firstInvalid
+            ? `Enter a label for ${formatWeekdayLabel(firstInvalid)}.`
+            : "Enter a label for every day. Use Rest for rest days."),
       );
       setSavedMessage(null);
       return;
@@ -127,12 +145,15 @@ export function SplitEditor({
 
     try {
       const updated = await onSave(split.id, {
+        name: name.trim(),
         days: trimSplitDays(days),
         isActive: active,
       });
       const savedDays = cloneSplitDays(updated.days);
       setDays(savedDays);
+      setName(updated.name);
       setBaseline({
+        name: updated.name,
         days: cloneSplitDays(updated.days),
         isActive: updated.isActive,
       });
@@ -144,8 +165,8 @@ export function SplitEditor({
       setErrors(failure.fields);
       setFormMessage(
         failure.message ??
-          (hasSplitDayErrors(failure.fields)
-            ? "Check the highlighted days and try again."
+          (hasSplitErrors(failure.fields)
+            ? "Check the highlighted fields and try again."
             : "Couldn't save your changes. Try again."),
       );
       setSaving(false);
@@ -250,8 +271,36 @@ export function SplitEditor({
               ]}
               maxFontSizeMultiplier={1.4}
             >
+              {displayName}
+            </Text>
+            <Text
+              style={[styles.heroSummary, { color: palette.inkMuted }]}
+              maxFontSizeMultiplier={1.4}
+            >
               {summary}
             </Text>
+          </View>
+
+          <View
+            style={[
+              styles.section,
+              {
+                backgroundColor: palette.card,
+                borderColor: palette.cardBorder,
+                shadowColor: palette.shadow,
+              },
+            ]}
+          >
+            <TextField
+              label="Split name"
+              value={name}
+              error={errors.name}
+              onChangeText={handleNameChange}
+              placeholder="Push Pull Legs"
+              maxLength={60}
+              autoCapitalize="words"
+              editable={!saving}
+            />
           </View>
 
           <View
@@ -463,6 +512,12 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: fonts.display,
     letterSpacing: -1,
+    marginTop: space.xs,
+  },
+  heroSummary: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 15,
+    lineHeight: 21,
     marginTop: space.xs,
   },
   section: {

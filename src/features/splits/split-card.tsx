@@ -34,7 +34,7 @@ export function SplitCard({ split, onPress }: SplitCardProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${summary}. ${statusLabel}. ${weekDescription}.`}
+      accessibilityLabel={`${split.name}. ${summary}. ${statusLabel}. ${weekDescription}.`}
       accessibilityHint="Opens split details"
       onPress={() => onPress(split)}
       style={({ pressed }) => [
@@ -72,7 +72,14 @@ export function SplitCard({ split, onPress }: SplitCardProps) {
           </View>
 
           <Text
-            style={[styles.summary, { color: palette.ink }]}
+            style={[styles.name, { color: palette.ink }]}
+            maxFontSizeMultiplier={1.4}
+            numberOfLines={2}
+          >
+            {split.name}
+          </Text>
+          <Text
+            style={[styles.summary, { color: palette.inkMuted }]}
             maxFontSizeMultiplier={1.4}
             numberOfLines={2}
           >
@@ -195,11 +202,17 @@ const styles = StyleSheet.create({
     lineHeight: 14,
     textTransform: "uppercase",
   },
-  summary: {
+  name: {
     fontFamily: fonts.displaySemi,
-    fontSize: 21,
+    fontSize: 22,
     letterSpacing: -0.3,
-    lineHeight: 26,
+    lineHeight: 27,
+    marginTop: 2,
+  },
+  summary: {
+    fontFamily: fonts.bodyMedium,
+    fontSize: 14,
+    lineHeight: 19,
     marginTop: 2,
   },
   chevron: {

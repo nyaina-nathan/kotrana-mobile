@@ -10,11 +10,16 @@ import {
 } from "@/features/splits/days";
 
 export const SPLIT_DAY_MAX_LENGTH = 50;
+export const SPLIT_NAME_MAX_LENGTH = 60;
 
 export type SplitDayErrors = Partial<Record<Weekday, string>>;
 
+export type SplitFormErrors = SplitDayErrors & {
+  name?: string;
+};
+
 export type SplitSaveFailure = {
-  fields: SplitDayErrors;
+  fields: SplitFormErrors;
   message: string | null;
   stale: boolean;
 };
@@ -57,6 +62,31 @@ function humanizeDayMessage(raw: string, weekday: Weekday): string {
   return /[.!?]$/.test(text) ? text : `${text}.`;
 }
 
+function humanizeNameMessage(raw: string): string {
+  if (/(empty|required|at least 1|shorter than|min)/i.test(raw)) {
+    return "Enter a name for this split.";
+  }
+  if (/(longer|maximum|at most|max|60)/i.test(raw)) {
+    return `Keep the name to ${SPLIT_NAME_MAX_LENGTH} characters or fewer.`;
+  }
+
+  const text = capitalize(raw.replace(/^property\s+/, "").replace(/^name/i, "Name"));
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
+export function validateSplitName(name: string): string | undefined {
+  const value = name.trim();
+
+  if (!value) {
+    return "Enter a name for this split.";
+  }
+  if (value.length > SPLIT_NAME_MAX_LENGTH) {
+    return `Keep the name to ${SPLIT_NAME_MAX_LENGTH} characters or fewer.`;
+  }
+
+  return undefined;
+}
+
 export function validateSplitDays(days: SplitDays): SplitDayErrors {
   const errors: SplitDayErrors = {};
 
@@ -76,6 +106,10 @@ export function validateSplitDays(days: SplitDays): SplitDayErrors {
 
 export function hasSplitDayErrors(errors: SplitDayErrors): boolean {
   return WEEKDAYS.some((weekday) => Boolean(errors[weekday]));
+}
+
+export function hasSplitErrors(errors: SplitFormErrors): boolean {
+  return Boolean(errors.name) || hasSplitDayErrors(errors);
 }
 
 export function trimSplitDays(days: SplitDays): SplitDays {
@@ -101,7 +135,7 @@ export function getSplitSaveFailure(error: unknown): SplitSaveFailure {
 
   if (error instanceof ApiError) {
     if (error.status === 400) {
-      const fields: SplitDayErrors = {};
+      const fields: SplitFormErrors = {};
       const general: string[] = [];
 
       for (const raw of error.messages) {
@@ -110,6 +144,8 @@ export function getSplitSaveFailure(error: unknown): SplitSaveFailure {
 
         if (weekday && !fields[weekday]) {
           fields[weekday] = humanizeDayMessage(raw, weekday);
+        } else if (!weekday && /\bname\b/i.test(lower) && !fields.name) {
+          fields.name = humanizeNameMessage(raw);
         } else if (!weekday) {
           general.push(raw);
         }
@@ -118,8 +154,16 @@ export function getSplitSaveFailure(error: unknown): SplitSaveFailure {
       return {
         fields,
         message: general.length > 0
-          ? serverMessage(general, "Check the weekly schedule and try again.")
+          ? serverMessage(general, "Check the form and try again.")
           : null,
+        stale: false,
+      };
+    }
+
+    if (error.status === 409) {
+      return {
+        fields: { name: "You already have a split with this name." },
+        message: null,
         stale: false,
       };
     }
