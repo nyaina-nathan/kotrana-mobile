@@ -145,6 +145,51 @@ export function describeExerciseLoadError(error: unknown): string {
   return "Couldn't load your exercises. Try again.";
 }
 
+export function describeWorkoutsLoadError(error: unknown): string {
+  if (error instanceof NetworkError) {
+    return "Can't reach the server. Check your connection and try again.";
+  }
+  if (error instanceof ApiError && error.status >= 500) {
+    return "The server isn't responding right now. Try again in a moment.";
+  }
+  return "Couldn't load your workouts. Try again.";
+}
+
+export function describeWorkoutDetailError(error: unknown): string {
+  if (error instanceof NetworkError) {
+    return "Can't reach the server. Check your connection and try again.";
+  }
+  if (error instanceof ApiError && error.status >= 500) {
+    return "The server isn't responding right now. Try again in a moment.";
+  }
+  return "Couldn't load this workout. Try again.";
+}
+
+export function describeWorkoutActionError(
+  error: unknown,
+  fallback = "Couldn't save your workout. Try again.",
+): string {
+  if (error instanceof NetworkError) {
+    return "Can't reach the server. Check your connection and try again.";
+  }
+  if (error instanceof ApiError) {
+    if (error.status === 401) {
+      return "Your session expired. Sign in again.";
+    }
+    if (error.status === 400) {
+      return error.messages[0] ?? "Check the entries and try again.";
+    }
+    if (error.status === 404) {
+      return "This workout or set is no longer available. Reload and try again.";
+    }
+    if (error.status >= 500) {
+      return "The server isn't responding right now. Try again in a moment.";
+    }
+    return error.messages[0] ?? fallback;
+  }
+  return fallback;
+}
+
 export function describeLogWorkoutError(error: unknown): string {
   if (error instanceof NetworkError) {
     return "Can't reach the server. Check your connection and try again.";

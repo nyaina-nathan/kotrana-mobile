@@ -359,6 +359,10 @@ export function LogWorkoutModal({
 
       await finishWorkout(workout.id, {
         finishedAt: range.end.toISOString(),
+        durationMinutes: Math.max(
+          0,
+          Math.round((range.end.getTime() - range.start.getTime()) / 60000),
+        ),
       });
       createdWorkoutId = null;
       onLogged();

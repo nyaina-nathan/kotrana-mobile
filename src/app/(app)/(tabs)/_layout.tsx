@@ -6,7 +6,7 @@ import { useTheme } from "@/theme/theme-provider";
 import { fonts } from "@/theme/tokens";
 
 type TabIconProps = {
-  name: "home" | "list" | "calendar";
+  name: "home" | "activity" | "list" | "calendar";
   color: ColorValue;
   focused: boolean;
 };
@@ -55,6 +55,15 @@ export default function TabsLayout() {
           title: "Home",
           tabBarIcon: ({ color, focused }) => (
             <TabIcon name="home" color={color} focused={focused} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="workouts"
+        options={{
+          title: "Workouts",
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="activity" color={color} focused={focused} />
           ),
         }}
       />

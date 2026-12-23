@@ -79,10 +79,35 @@ export type Workout = {
   id: string;
   performedAt: string;
   finishedAt: string | null;
+  durationMinutes: number;
   notes: string | null;
 };
 
+export type WorkoutListItem = Workout & {
+  exerciseCount: number;
+  setCount: number;
+};
+
+export type PaginatedWorkouts = {
+  data: WorkoutListItem[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type ListWorkoutsParams = {
+  from?: string;
+  to?: string;
+  page?: number;
+  limit?: number;
+};
+
 export type CreateWorkoutInput = {
+  performedAt?: string;
+  notes?: string;
+};
+
+export type UpdateWorkoutInput = {
   performedAt?: string;
   notes?: string;
 };
@@ -96,6 +121,10 @@ export type WorkoutSet = {
   weightKg: number | null;
 };
 
+export type WorkoutDetail = Workout & {
+  sets: WorkoutSet[];
+};
+
 export type CreateSetInput = {
   exerciseId: string;
   reps?: number;
@@ -103,8 +132,15 @@ export type CreateSetInput = {
   weightKg?: number;
 };
 
+export type UpdateSetInput = {
+  reps?: number;
+  durationSeconds?: number;
+  weightKg?: number;
+};
+
 export type FinishWorkoutInput = {
   finishedAt?: string;
+  durationMinutes?: number;
 };
 
 export type FinishExercise = {
@@ -119,6 +155,7 @@ export type FinishExercise = {
 export type FinishResult = {
   id: string;
   finishedAt: string;
+  durationMinutes: number;
   exercises: FinishExercise[];
 };
 
@@ -360,6 +397,40 @@ export function createWorkout(input: CreateWorkoutInput): Promise<Workout> {
   return apiRequest<Workout>("/workouts", { method: "POST", body: input });
 }
 
+export function listWorkouts(
+  params: ListWorkoutsParams = {},
+): Promise<PaginatedWorkouts> {
+  const parts: string[] = [];
+  if (params.from) {
+    parts.push(`from=${encodeURIComponent(params.from)}`);
+  }
+  if (params.to) {
+    parts.push(`to=${encodeURIComponent(params.to)}`);
+  }
+  if (params.page !== undefined) {
+    parts.push(`page=${params.page}`);
+  }
+  if (params.limit !== undefined) {
+    parts.push(`limit=${params.limit}`);
+  }
+  const query = parts.length > 0 ? `?${parts.join("&")}` : "";
+  return apiRequest<PaginatedWorkouts>(`/workouts${query}`);
+}
+
+export function getWorkout(id: string): Promise<WorkoutDetail> {
+  return apiRequest<WorkoutDetail>(`/workouts/${encodeURIComponent(id)}`);
+}
+
+export function updateWorkout(
+  id: string,
+  input: UpdateWorkoutInput,
+): Promise<Workout> {
+  return apiRequest<Workout>(`/workouts/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: input,
+  });
+}
+
 export function deleteWorkout(id: string): Promise<void> {
   return apiRequest<void>(`/workouts/${encodeURIComponent(id)}`, {
     method: "DELETE",
@@ -374,6 +445,22 @@ export function addWorkoutSet(
     `/workouts/${encodeURIComponent(workoutId)}/sets`,
     { method: "POST", body: input },
   );
+}
+
+export function updateWorkoutSet(
+  id: string,
+  input: UpdateSetInput,
+): Promise<WorkoutSet> {
+  return apiRequest<WorkoutSet>(`/sets/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: input,
+  });
+}
+
+export function deleteWorkoutSet(id: string): Promise<void> {
+  return apiRequest<void>(`/sets/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }
 
 export function finishWorkout(

@@ -204,7 +204,7 @@ export default function ExercisesScreen() {
                     style={[styles.eyebrow, { color: palette.inkMuted }]}
                     maxFontSizeMultiplier={1.4}
                   >
-                    02 / Exercises
+                    03 / Exercises
                   </Text>
                   <Text
                     accessibilityRole="header"

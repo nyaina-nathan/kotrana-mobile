@@ -171,7 +171,7 @@ export default function SplitsScreen() {
                     style={[styles.eyebrow, { color: palette.inkMuted }]}
                     maxFontSizeMultiplier={1.4}
                   >
-                    03 / Splits
+                    04 / Splits
                   </Text>
                   <Text
                     accessibilityRole="header"
