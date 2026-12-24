@@ -12,6 +12,7 @@ import {
 import { AppDialog, DialogButton } from "@/components/app-dialog";
 import { Notice } from "@/components/notice";
 import { TextField } from "@/components/text-field";
+import { useWeightUnit } from "@/features/preferences/weight-unit-provider";
 import { DateTimeFields } from "@/features/workouts/date-time-fields";
 import {
   describeExerciseLoadError,
@@ -22,8 +23,13 @@ import {
   validateTrackingValue,
   type DateTimeRangeErrors,
 } from "@/features/workouts/validation";
+import {
+  formatSetWeight,
+  validateWeightInput,
+} from "@/features/workouts/weight";
+import { WeightInput } from "@/features/workouts/weight-input";
 import { dataStore } from "@/lib/data/store";
-import type { Exercise } from "@/lib/api";
+import type { Exercise, WeightUnit } from "@/lib/api";
 import { useTheme } from "@/theme/theme-provider";
 import { fonts, radius, space } from "@/theme/tokens";
 
@@ -39,6 +45,8 @@ type TimeFields = {
 type DraftSet = {
   key: string;
   value: number;
+  weightKg: number | null;
+  weightUnit: WeightUnit;
 };
 
 type DraftExercise = {
@@ -83,11 +91,19 @@ function formatWhen(date: Date): string {
   }
 }
 
-function formatSetValue(exercise: Exercise, value: number): string {
-  if (exercise.trackingType === "duration") {
-    return `${value} sec`;
-  }
-  return `${value} ${value === 1 ? "rep" : "reps"}`;
+function formatSetValue(
+  exercise: Exercise,
+  value: number,
+  weightKg: number | null,
+  weightUnit: WeightUnit,
+): string {
+  const base =
+    exercise.trackingType === "duration"
+      ? `${value} sec`
+      : `${value} ${value === 1 ? "rep" : "reps"}`;
+  return weightKg === null
+    ? base
+    : `${base} · ${formatSetWeight(weightKg, weightUnit)}`;
 }
 
 function appendSet(
@@ -111,6 +127,7 @@ export function LogWorkoutModal({
   onLogged,
 }: LogWorkoutModalProps) {
   const { palette } = useTheme();
+  const { weightUnit: defaultWeightUnit } = useWeightUnit();
 
   const [step, setStep] = useState<Step>("time");
   const [timeFields, setTimeFields] = useState<TimeFields>(getNowDefaults);
@@ -128,6 +145,14 @@ export function LogWorkoutModal({
   );
   const [entryValue, setEntryValue] = useState("");
   const [entryError, setEntryError] = useState<string | undefined>(undefined);
+  const [entryWeight, setEntryWeight] = useState("");
+  const [entryWeightError, setEntryWeightError] = useState<
+    string | undefined
+  >(undefined);
+  const [entryUnitOverride, setEntryUnitOverride] = useState<WeightUnit | null>(
+    null,
+  );
+  const entryUnit = entryUnitOverride ?? defaultWeightUnit;
   const [draft, setDraft] = useState<DraftExercise[]>([]);
 
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -136,6 +161,17 @@ export function LogWorkoutModal({
   const mounted = useRef(true);
   const exerciseRequest = useRef(0);
   const setSeq = useRef(0);
+  const rememberedWeights = useRef<
+    Record<string, { value: string; unit: WeightUnit }>
+  >({});
+
+  const rememberWeight = (
+    exerciseId: string,
+    value: string,
+    unit: WeightUnit,
+  ) => {
+    rememberedWeights.current[exerciseId] = { value, unit };
+  };
 
   useEffect(() => {
     mounted.current = true;
@@ -217,9 +253,13 @@ export function LogWorkoutModal({
   };
 
   const handleSelectExercise = (exercise: Exercise) => {
+    const remembered = rememberedWeights.current[exercise.id];
     setSelectedExercise(exercise);
     setEntryValue("");
     setEntryError(undefined);
+    setEntryWeight(remembered?.value ?? "");
+    setEntryUnitOverride(remembered?.unit ?? null);
+    setEntryWeightError(undefined);
     setSubmitError(null);
   };
 
@@ -238,8 +278,10 @@ export function LogWorkoutModal({
       entryValue,
       selectedExercise.trackingType,
     );
-    if (parsed.value === null) {
-      setEntryError(parsed.error);
+    const parsedWeight = validateWeightInput(entryWeight, entryUnit);
+    setEntryError(parsed.error);
+    setEntryWeightError(parsedWeight.error);
+    if (parsed.value === null || parsedWeight.error !== undefined) {
       return;
     }
 
@@ -247,10 +289,47 @@ export function LogWorkoutModal({
     const set: DraftSet = {
       key: `${selectedExercise.id}-${setSeq.current}`,
       value: parsed.value,
+      weightKg: parsedWeight.kg,
+      weightUnit: entryUnit,
     };
     setDraft((current) => appendSet(current, selectedExercise, set));
+    rememberWeight(selectedExercise.id, entryWeight, entryUnit);
     setEntryValue("");
     setEntryError(undefined);
+    setEntryWeightError(undefined);
+    setSubmitError(null);
+  };
+
+  const handleApplyWeightToAll = () => {
+    if (!selectedExercise || submitting) {
+      return;
+    }
+    const parsedWeight = validateWeightInput(entryWeight, entryUnit);
+    const weightKg = parsedWeight.kg;
+    if (weightKg === null) {
+      setEntryWeightError(
+        parsedWeight.error ?? "Enter a weight to apply to every set.",
+      );
+      return;
+    }
+    const exerciseId = selectedExercise.id;
+    const weightUnit = entryUnit;
+    setDraft((current) =>
+      current.map((item) =>
+        item.exercise.id === exerciseId
+          ? {
+              ...item,
+              sets: item.sets.map((set) => ({
+                ...set,
+                weightKg,
+                weightUnit,
+              })),
+            }
+          : item,
+      ),
+    );
+    rememberWeight(exerciseId, entryWeight, weightUnit);
+    setEntryWeightError(undefined);
     setSubmitError(null);
   };
 
@@ -277,19 +356,25 @@ export function LogWorkoutModal({
         entryValue,
         selectedExercise.trackingType,
       );
-      if (parsed.value === null) {
-        setEntryError(parsed.error);
+      const parsedWeight = validateWeightInput(entryWeight, entryUnit);
+      setEntryError(parsed.error);
+      setEntryWeightError(parsedWeight.error);
+      if (parsed.value === null || parsedWeight.error !== undefined) {
         return;
       }
       setSeq.current += 1;
       const set: DraftSet = {
         key: `${selectedExercise.id}-${setSeq.current}`,
         value: parsed.value,
+        weightKg: parsedWeight.kg,
+        weightUnit: entryUnit,
       };
       nextDraft = appendSet(draft, selectedExercise, set);
       setDraft(nextDraft);
+      rememberWeight(selectedExercise.id, entryWeight, entryUnit);
       setEntryValue("");
       setEntryError(undefined);
+      setEntryWeightError(undefined);
     }
 
     const totalSets = nextDraft.reduce(
@@ -340,13 +425,22 @@ export function LogWorkoutModal({
       for (const item of draft) {
         const shared = { exerciseId: item.exercise.id };
         for (const set of item.sets) {
+          const weight =
+            set.weightKg === null
+              ? {}
+              : { weightKg: set.weightKg, weightUnit: set.weightUnit };
           if (item.exercise.trackingType === "duration") {
             await dataStore.addWorkoutSet(workout.id, {
               ...shared,
               durationSeconds: set.value,
+              ...weight,
             });
           } else {
-            await dataStore.addWorkoutSet(workout.id, { ...shared, reps: set.value });
+            await dataStore.addWorkoutSet(workout.id, {
+              ...shared,
+              reps: set.value,
+              ...weight,
+            });
           }
         }
       }
@@ -473,6 +567,8 @@ export function LogWorkoutModal({
                             {`Set ${index + 1} · ${formatSetValue(
                               item.exercise,
                               set.value,
+                              set.weightKg,
+                              set.weightUnit,
                             )}`}
                           </Text>
                           <Pressable
@@ -649,6 +745,25 @@ export function LogWorkoutModal({
                 onSubmitEditing={handleAddSet}
                 editable={!submitting}
               />
+              <WeightInput
+                unit={entryUnit}
+                onUnitChange={(unit) => {
+                  setEntryUnitOverride(unit);
+                  if (entryWeightError) {
+                    setEntryWeightError(undefined);
+                  }
+                }}
+                value={entryWeight}
+                onChangeText={(text) => {
+                  setEntryWeight(text);
+                  if (entryWeightError) {
+                    setEntryWeightError(undefined);
+                  }
+                }}
+                error={entryWeightError}
+                disabled={submitting}
+                onSubmitEditing={handleAddSet}
+              />
               <View style={styles.addRow}>
                 <DialogButton
                   label="Add set"
@@ -656,6 +771,14 @@ export function LogWorkoutModal({
                   disabled={submitting}
                   onPress={handleAddSet}
                 />
+                {selectedSetCount > 0 ? (
+                  <DialogButton
+                    label="Apply to all sets"
+                    variant="secondary"
+                    disabled={submitting}
+                    onPress={handleApplyWeightToAll}
+                  />
+                ) : null}
               </View>
             </View>
           ) : null}
@@ -744,7 +867,12 @@ export function LogWorkoutModal({
                       style={[styles.reviewValue, { color: palette.ink }]}
                       maxFontSizeMultiplier={1.5}
                     >
-                      {formatSetValue(item.exercise, set.value)}
+                      {formatSetValue(
+                        item.exercise,
+                        set.value,
+                        set.weightKg,
+                        set.weightUnit,
+                      )}
                     </Text>
                   </View>
                 ))}
@@ -924,6 +1052,7 @@ const styles = StyleSheet.create({
   },
   addRow: {
     flexDirection: "row",
+    gap: space.sm,
   },
   review: {
     gap: space.lg,

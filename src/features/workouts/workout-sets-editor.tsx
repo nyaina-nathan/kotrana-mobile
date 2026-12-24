@@ -18,6 +18,7 @@ import type {
   ExerciseMeta,
   ExerciseSetGroup,
   SetValues,
+  WeightValues,
 } from "@/features/workouts/types";
 import {
   describeWorkoutActionError,
@@ -28,6 +29,7 @@ import {
   formatWeightValue,
   validateWeightInput,
 } from "@/features/workouts/weight";
+import { WeightInput } from "@/features/workouts/weight-input";
 import type { WeightUnit, WorkoutSet } from "@/lib/api";
 import { useTheme } from "@/theme/theme-provider";
 import { fonts, radius, space } from "@/theme/tokens";
@@ -41,6 +43,11 @@ type WorkoutSetsEditorProps = {
     values: SetValues,
   ) => Promise<void>;
   onDeleteSet: (exercise: ExerciseMeta, set: WorkoutSet) => Promise<void>;
+  onApplyWeightToSets: (
+    exercise: ExerciseMeta,
+    sets: WorkoutSet[],
+    weight: WeightValues,
+  ) => Promise<void>;
   onRemoveExercise?: (exercise: ExerciseMeta, sets: WorkoutSet[]) => void;
   disabled?: boolean;
   emptyMessage?: string;
@@ -51,73 +58,14 @@ type ExerciseSetsCardProps = {
   onAddSet: WorkoutSetsEditorProps["onAddSet"];
   onUpdateSet: WorkoutSetsEditorProps["onUpdateSet"];
   onDeleteSet: WorkoutSetsEditorProps["onDeleteSet"];
+  onApplyWeightToSets: WorkoutSetsEditorProps["onApplyWeightToSets"];
   onRemoveExercise?: WorkoutSetsEditorProps["onRemoveExercise"];
   disabled: boolean;
 };
 
-const WEIGHT_UNITS: WeightUnit[] = ["kg", "lbs"];
-
 function setValue(set: WorkoutSet, trackingType: "reps" | "duration"): number {
   return (
     (trackingType === "duration" ? set.durationSeconds : set.reps) ?? 0
-  );
-}
-
-function WeightUnitToggle({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: WeightUnit;
-  onChange: (unit: WeightUnit) => void;
-  disabled: boolean;
-}) {
-  const { palette } = useTheme();
-
-  return (
-    <View
-      accessibilityRole="radiogroup"
-      style={[
-        styles.unitToggle,
-        {
-          backgroundColor: palette.surface,
-          borderColor: palette.ruleSoft,
-        },
-      ]}
-    >
-      {WEIGHT_UNITS.map((unit) => {
-        const selected = value === unit;
-        return (
-          <Pressable
-            key={unit}
-            accessibilityRole="radio"
-            accessibilityLabel={unit === "kg" ? "Weight in kg" : "Weight in lbs"}
-            accessibilityState={{ checked: selected, disabled }}
-            aria-checked={selected}
-            disabled={disabled}
-            onPress={() => onChange(unit)}
-            style={({ pressed }) => [
-              styles.unitOption,
-              Platform.OS === "web" ? styles.pointer : null,
-              {
-                backgroundColor: selected ? palette.ink : "transparent",
-                opacity: disabled ? 0.42 : pressed ? 0.72 : 1,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.unitLabel,
-                { color: selected ? palette.bg : palette.inkMuted },
-              ]}
-              maxFontSizeMultiplier={1.4}
-            >
-              {unit}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
   );
 }
 
@@ -126,6 +74,7 @@ function ExerciseSetsCard({
   onAddSet,
   onUpdateSet,
   onDeleteSet,
+  onApplyWeightToSets,
   onRemoveExercise,
   disabled,
 }: ExerciseSetsCardProps) {
@@ -288,6 +237,41 @@ function ExerciseSetsCard({
     }
   };
 
+  const handleApplyWeightToAll = async () => {
+    if (controlsDisabled || sets.length === 0) {
+      return;
+    }
+    const parsedWeight = validateWeightInput(addWeight, addUnit);
+    if (parsedWeight.kg === null) {
+      setAddWeightError(
+        parsedWeight.error ?? "Enter a weight to apply to every set.",
+      );
+      return;
+    }
+    setAddWeightError(undefined);
+    setBusy("apply-weight");
+    setActionError(null);
+    try {
+      await onApplyWeightToSets(exercise, sets, {
+        weightKg: parsedWeight.kg,
+        weightUnit: addUnit,
+      });
+    } catch (error) {
+      if (mounted.current) {
+        setActionError(
+          describeWorkoutActionError(
+            error,
+            "Couldn't update the weights. Try again.",
+          ),
+        );
+      }
+    } finally {
+      if (mounted.current) {
+        setBusy(null);
+      }
+    }
+  };
+
   const handleDelete = async (setItem: WorkoutSet) => {
     if (controlsDisabled) {
       return;
@@ -434,39 +418,25 @@ function ExerciseSetsCard({
                       onSubmitEditing={() => void handleSaveEdit(setItem)}
                       editable={!disabled && busy === null}
                     />
-                    <View style={styles.weightRow}>
-                      <View style={styles.weightField}>
-                        <TextField
-                          label={`Weight (${editUnit})`}
-                          helper="Optional"
-                          placeholder={editUnit === "kg" ? "e.g. 20" : "e.g. 45"}
-                          value={editWeight}
-                          error={editWeightError}
-                          onChangeText={(text) => {
-                            setEditWeight(text);
-                            if (editWeightError) {
-                              setEditWeightError(undefined);
-                            }
-                          }}
-                          maxLength={8}
-                          keyboardType="decimal-pad"
-                          returnKeyType="done"
-                          submitBehavior="submit"
-                          onSubmitEditing={() => void handleSaveEdit(setItem)}
-                          editable={!disabled && busy === null}
-                        />
-                      </View>
-                      <WeightUnitToggle
-                        value={editUnit}
-                        onChange={(unit) => {
-                          setEditUnit(unit);
-                          if (editWeightError) {
-                            setEditWeightError(undefined);
-                          }
-                        }}
-                        disabled={disabled || busy !== null}
-                      />
-                    </View>
+                    <WeightInput
+                      unit={editUnit}
+                      onUnitChange={(unit) => {
+                        setEditUnit(unit);
+                        if (editWeightError) {
+                          setEditWeightError(undefined);
+                        }
+                      }}
+                      value={editWeight}
+                      onChangeText={(text) => {
+                        setEditWeight(text);
+                        if (editWeightError) {
+                          setEditWeightError(undefined);
+                        }
+                      }}
+                      error={editWeightError}
+                      disabled={disabled || busy !== null}
+                      onSubmitEditing={() => void handleSaveEdit(setItem)}
+                    />
                     <View style={styles.editActions}>
                       <DialogButton
                         label="Cancel"
@@ -593,39 +563,25 @@ function ExerciseSetsCard({
           onSubmitEditing={() => void handleAdd()}
           editable={!disabled && busy === null}
         />
-        <View style={styles.weightRow}>
-          <View style={styles.weightField}>
-            <TextField
-              label={`Weight (${addUnit})`}
-              helper="Optional"
-              placeholder={addUnit === "kg" ? "e.g. 20" : "e.g. 45"}
-              value={addWeight}
-              error={addWeightError}
-              onChangeText={(text) => {
-                setAddWeight(text);
-                if (addWeightError) {
-                  setAddWeightError(undefined);
-                }
-              }}
-              maxLength={8}
-              keyboardType="decimal-pad"
-              returnKeyType="done"
-              submitBehavior="submit"
-              onSubmitEditing={() => void handleAdd()}
-              editable={!disabled && busy === null}
-            />
-          </View>
-          <WeightUnitToggle
-            value={addUnit}
-            onChange={(unit) => {
-              setAddUnitOverride(unit);
-              if (addWeightError) {
-                setAddWeightError(undefined);
-              }
-            }}
-            disabled={disabled || busy !== null}
-          />
-        </View>
+        <WeightInput
+          unit={addUnit}
+          onUnitChange={(unit) => {
+            setAddUnitOverride(unit);
+            if (addWeightError) {
+              setAddWeightError(undefined);
+            }
+          }}
+          value={addWeight}
+          onChangeText={(text) => {
+            setAddWeight(text);
+            if (addWeightError) {
+              setAddWeightError(undefined);
+            }
+          }}
+          error={addWeightError}
+          disabled={disabled || busy !== null}
+          onSubmitEditing={() => void handleAdd()}
+        />
         <View style={styles.addRow}>
           <DialogButton
             label="Add set"
@@ -635,6 +591,16 @@ function ExerciseSetsCard({
             disabled={disabled || (busy !== null && busy !== "add")}
             onPress={() => void handleAdd()}
           />
+          {sets.length > 0 ? (
+            <DialogButton
+              label="Apply to all sets"
+              variant="secondary"
+              loadingLabel="Applying…"
+              loading={busy === "apply-weight"}
+              disabled={disabled || (busy !== null && busy !== "apply-weight")}
+              onPress={() => void handleApplyWeightToAll()}
+            />
+          ) : null}
         </View>
       </View>
 
@@ -648,6 +614,7 @@ export function WorkoutSetsEditor({
   onAddSet,
   onUpdateSet,
   onDeleteSet,
+  onApplyWeightToSets,
   onRemoveExercise,
   disabled = false,
   emptyMessage = "No sets logged yet.",
@@ -677,6 +644,7 @@ export function WorkoutSetsEditor({
           onAddSet={onAddSet}
           onUpdateSet={onUpdateSet}
           onDeleteSet={onDeleteSet}
+          onApplyWeightToSets={onApplyWeightToSets}
           onRemoveExercise={onRemoveExercise}
           disabled={disabled}
         />
@@ -779,38 +747,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.sm,
   },
-  weightRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: space.sm,
-  },
-  weightField: {
-    flex: 1,
-    minWidth: 0,
-  },
-  unitToggle: {
-    flexDirection: "row",
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    padding: 3,
-    gap: 2,
-    marginTop: 19,
-  },
-  unitOption: {
-    minWidth: 42,
-    minHeight: 40,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: space.sm,
-  },
-  unitLabel: {
-    fontFamily: fonts.monoMedium,
-    fontSize: 11,
-    letterSpacing: 0.8,
-    lineHeight: 16,
-    textTransform: "uppercase",
-  },
   noSets: {
     fontFamily: fonts.bodyMedium,
     fontSize: 13,
@@ -821,6 +757,7 @@ const styles = StyleSheet.create({
   },
   addRow: {
     flexDirection: "row",
+    gap: space.sm,
   },
   emptyState: {
     minHeight: 120,

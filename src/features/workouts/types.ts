@@ -8,6 +8,11 @@ export type SetValues = {
   weightUnit: WeightUnit;
 };
 
+export type WeightValues = {
+  weightKg: number;
+  weightUnit: WeightUnit;
+};
+
 export type ExerciseSetGroup = {
   exercise: ExerciseMeta;
   sets: WorkoutSet[];

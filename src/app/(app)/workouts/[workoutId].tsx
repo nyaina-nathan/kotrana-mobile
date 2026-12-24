@@ -15,6 +15,7 @@ import { useActiveWorkout } from "@/features/workouts/active-workout-provider";
 import type {
   ExerciseMeta,
   SetValues,
+  WeightValues,
 } from "@/features/workouts/types";
 import { useWorkoutDetail } from "@/features/workouts/use-workout-detail";
 import { WorkoutDetailView } from "@/features/workouts/workout-detail-view";
@@ -76,6 +77,7 @@ function WorkoutDetailContent({ workoutId, summary }: DetailContentProps) {
     retry,
     addSet,
     updateSet,
+    applyWeightToSets,
     deleteSet,
   } = useWorkoutDetail(workoutId);
 
@@ -126,6 +128,18 @@ function WorkoutDetailContent({ workoutId, summary }: DetailContentProps) {
       await refreshComparison();
     },
     [refreshComparison, updateSet],
+  );
+
+  const handleApplyWeightToSets = useCallback(
+    async (
+      exercise: ExerciseMeta,
+      sets: WorkoutSet[],
+      weight: WeightValues,
+    ) => {
+      await applyWeightToSets(exercise, sets, weight);
+      await refreshComparison();
+    },
+    [applyWeightToSets, refreshComparison],
   );
 
   const handleDeleteSet = useCallback(
@@ -207,6 +221,7 @@ function WorkoutDetailContent({ workoutId, summary }: DetailContentProps) {
           onAddSet={handleAddSet}
           onUpdateSet={handleUpdateSet}
           onDeleteSet={handleDeleteSet}
+          onApplyWeightToSets={handleApplyWeightToSets}
         />
       </View>
     );

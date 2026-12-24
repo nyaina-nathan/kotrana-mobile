@@ -3,6 +3,7 @@ import { useCallback, useMemo } from "react";
 import type {
   ExerciseMeta,
   SetValues,
+  WeightValues,
 } from "@/features/workouts/types";
 import { useLocalData } from "@/lib/data/use-local-data";
 import { dataStore } from "@/lib/data/store";
@@ -76,6 +77,18 @@ export function useWorkoutDetail(workoutId: string) {
     [],
   );
 
+  const applyWeightToSets = useCallback(
+    async (_exercise: ExerciseMeta, sets: WorkoutSet[], weight: WeightValues) => {
+      for (const set of sets) {
+        await dataStore.updateWorkoutSet(set.id, {
+          weightKg: weight.weightKg,
+          weightUnit: weight.weightUnit,
+        });
+      }
+    },
+    [],
+  );
+
   const deleteSet = useCallback(async (setId: string) => {
     await dataStore.deleteWorkoutSet(setId);
   }, []);
@@ -89,6 +102,7 @@ export function useWorkoutDetail(workoutId: string) {
     retry: reload,
     addSet,
     updateSet,
+    applyWeightToSets,
     deleteSet,
   };
 }

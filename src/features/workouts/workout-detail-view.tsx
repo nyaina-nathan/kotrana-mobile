@@ -19,6 +19,7 @@ import {
 import type {
   ExerciseSetGroup,
   SetValues,
+  WeightValues,
 } from "@/features/workouts/types";
 import { WorkoutSetsEditor } from "@/features/workouts/workout-sets-editor";
 import type {
@@ -49,6 +50,11 @@ type WorkoutDetailViewProps = {
   onDeleteSet: (
     exercise: ExerciseSetGroup["exercise"],
     set: WorkoutSet,
+  ) => Promise<void>;
+  onApplyWeightToSets: (
+    exercise: ExerciseSetGroup["exercise"],
+    sets: WorkoutSet[],
+    weight: WeightValues,
   ) => Promise<void>;
 };
 
@@ -82,6 +88,7 @@ export function WorkoutDetailView({
   onAddSet,
   onUpdateSet,
   onDeleteSet,
+  onApplyWeightToSets,
 }: WorkoutDetailViewProps) {
   const { palette } = useTheme();
   const insets = useSafeAreaInsets();
@@ -259,6 +266,7 @@ export function WorkoutDetailView({
             onAddSet={onAddSet}
             onUpdateSet={onUpdateSet}
             onDeleteSet={onDeleteSet}
+            onApplyWeightToSets={onApplyWeightToSets}
             emptyMessage="No sets recorded for this workout."
           />
         </View>

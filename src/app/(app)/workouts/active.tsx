@@ -25,6 +25,7 @@ import type {
   ExerciseMeta,
   ExerciseSetGroup,
   SetValues,
+  WeightValues,
 } from "@/features/workouts/types";
 import { useWorkoutDetail } from "@/features/workouts/use-workout-detail";
 import { WorkoutExercisePicker } from "@/features/workouts/workout-exercise-picker";
@@ -68,6 +69,7 @@ function ActiveWorkoutSession({
     retry,
     addSet,
     updateSet,
+    applyWeightToSets,
     deleteSet,
   } = useWorkoutDetail(activeWorkout.workoutId);
 
@@ -150,6 +152,17 @@ function ActiveWorkoutSession({
       await updateSet(exercise, set, values);
     },
     [updateSet],
+  );
+
+  const handleApplyWeightToSets = useCallback(
+    async (
+      exercise: ExerciseMeta,
+      sets: WorkoutSet[],
+      weight: WeightValues,
+    ) => {
+      await applyWeightToSets(exercise, sets, weight);
+    },
+    [applyWeightToSets],
   );
 
   const handleDeleteSet = useCallback(
@@ -332,6 +345,7 @@ function ActiveWorkoutSession({
                 onAddSet={handleAddSet}
                 onUpdateSet={handleUpdateSet}
                 onDeleteSet={handleDeleteSet}
+                onApplyWeightToSets={handleApplyWeightToSets}
                 onRemoveExercise={handleRemoveRequest}
                 disabled={controlsDisabled}
                 emptyMessage="Add an exercise to start logging sets."
